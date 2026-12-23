@@ -5,20 +5,21 @@ import asyncio
 from datetime import timedelta
 import logging
 from time import time
+from uuid import uuid4
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .configuration import lines
-from .const import DOMAIN
+from .backup import make_backup, normalize_settings, review_import, REVISION_KEY
+from .configuration import effective_settings, lines
+from .const import DOMAIN, MAX_TARGETS
 from .layouts import identifier, layout, next_action, target, valid_progress, window
 
 _LOGGER = logging.getLogger(__name__)
 HEARTBEAT_TTL = 90
 STARTUP_GRACE = 45
-MAX_TARGETS = 16
 
 
 def store_key(entry_id):
@@ -40,6 +41,8 @@ class DisplayManager:
         self.started_at = time()
         self.closed = False
         self.storage_healthy = True
+        self.configuration_recovery = None
+        self.import_pending = False
 
     @property
     def profiles(self):
@@ -60,6 +63,21 @@ class DisplayManager:
             if (not isinstance(self.progress, dict) or not isinstance(self.outcomes, dict)
                 or not all(valid_progress(value) for value in self.progress.values())):
                 raise ValueError("Invalid target storage")
+            recovery = data.get("configuration_recovery")
+            if recovery is not None:
+                if not isinstance(recovery, dict) or set(recovery) != {"revision", "settings"}:
+                    raise ValueError("Invalid configuration recovery record")
+                revision = identifier(recovery["revision"])
+                settings = normalize_settings(recovery["settings"])
+                self.configuration_recovery = {"revision": revision, "settings": settings}
+                entry = self.controller.entry
+                if entry.options.get(REVISION_KEY) != revision:
+                    # The display Store was committed before the HA entry update.
+                    # Recover its matching configuration before any provider starts.
+                    self.hass.config_entries.async_update_entry(
+                        entry, options={**settings, REVISION_KEY: revision}
+                    )
+                    self.controller.settings = effective_settings(entry.data, entry.options)
         except Exception:
             self.storage_healthy = False
             _LOGGER.exception("Unable to restore kiosk display settings")
@@ -80,6 +98,7 @@ class DisplayManager:
             await self.store.async_save({
                 "layouts": self.layouts, "targets": self.targets,
                 "progress": self.progress, "outcomes": self.outcomes,
+                "configuration_recovery": self.configuration_recovery,
             })
         except Exception as exc:
             self.storage_healthy = False
@@ -102,8 +121,70 @@ class DisplayManager:
         return config
 
     def _available(self):
-        if self.closed or not self.storage_healthy:
-            raise HomeAssistantError("Display settings unavailable")
+        if self.closed or self.import_pending or not self.storage_healthy:
+            raise HomeAssistantError("Display settings unavailable or reloading")
+
+    def _configuration(self):
+        self._available()
+        entry = self.controller.entry
+        settings = effective_settings(entry.data, entry.options)
+        if settings != self.controller.settings:
+            raise HomeAssistantError("Integration settings are reloading")
+        return make_backup(settings, self.layouts, self.targets)
+
+    async def async_export_configuration(self):
+        async with self.lock:
+            return self._configuration()
+
+    async def async_review_configuration(self, raw, enable_schedules):
+        async with self.lock:
+            _, review = review_import(self.hass, raw, enable_schedules, self._configuration())
+            return review
+
+    async def async_import_configuration(self, raw, enable_schedules, digest):
+        async with self.lock:
+            current = self._configuration()
+            backup, review = review_import(self.hass, raw, enable_schedules, current)
+            if review["digest"] != digest:
+                raise HomeAssistantError("Configuration changed. Review this backup again.")
+            revision = uuid4().hex
+            recovery = {"revision": revision, "settings": backup["settings"]}
+            # Keep local run state only for targets whose dispatch identity is unchanged.
+            identity = ("profile", "type", "url", "launch_script", "device_id")
+            retained = {
+                key for key, config in backup["targets"].items()
+                if key in self.targets and all(self.targets[key].get(field) == config.get(field) for field in identity)
+            }
+            progress = {key: dict(value) for key, value in self.progress.items() if key in retained}
+            for key, value in progress.items():
+                if not backup["targets"][key]["scheduled"]:
+                    value["restore_attempted"] = True
+            outcomes = {key: value for key, value in self.outcomes.items() if key in retained}
+            previous_options = dict(self.controller.entry.options)
+            self.import_pending = True
+            try:
+                await self.store.async_save({
+                    "layouts": backup["layouts"], "targets": backup["targets"],
+                    "progress": progress, "outcomes": outcomes,
+                    "configuration_recovery": recovery,
+                })
+            except Exception as exc:
+                self.import_pending = False
+                raise HomeAssistantError("Unable to save imported configuration") from exc
+            if self.controller.entry.options != previous_options:
+                # Another native settings edit completed during the Store write.
+                # Restore prior definitions and require a new import review.
+                await self._save()
+                self.import_pending = False
+                raise HomeAssistantError("Integration settings changed. Review this backup again.")
+            # The old runtime remains inert until the entry reloads. A crash
+            # before updating the entry is recovered from the same atomic Store.
+            try:
+                self.hass.config_entries.async_update_entry(
+                    self.controller.entry, options={**backup["settings"], REVISION_KEY: revision}
+                )
+            except Exception as exc:
+                raise HomeAssistantError("Configuration saved for recovery; reload the integration to finish") from exc
 
     async def async_layout(self, profile, raw):
         async with self.lock:
@@ -257,7 +338,7 @@ class DisplayManager:
     async def async_reconcile(self, now=None):
         now = time() if now is None else now
         async with self.lock:
-            if self.closed or not self.storage_healthy:
+            if self.closed or self.import_pending or not self.storage_healthy:
                 return
             for target_id, config in self.targets.items():
                 if not config["scheduled"] or config["profile"] not in self.profiles:

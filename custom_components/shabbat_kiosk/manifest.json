@@ -1,10 +1,17 @@
 {
   "domain": "shabbat_kiosk",
   "name": "Shabbat Kiosk",
-  "version": "0.4.0-dev.1",
-  "codeowners": ["@DovOps"],
+  "version": "0.5.0-dev.1",
+  "codeowners": [
+    "@DovOps"
+  ],
   "config_flow": true,
-  "dependencies": ["http", "frontend"],
+  "dependencies": [
+    "http",
+    "frontend",
+    "panel_custom",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/DovOps/ha-shabbat-kiosk",
   "issue_tracker": "https://github.com/DovOps/ha-shabbat-kiosk/issues",
   "integration_type": "service",

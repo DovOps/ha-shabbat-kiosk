@@ -8,6 +8,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .configuration import effective_settings, validate_alerts, validate_display
+from .backup import REVISION_KEY
 from .const import DISPLAY_ENTITIES, DOMAIN, LANGUAGES
 
 
@@ -136,4 +137,7 @@ class ShabbatKioskOptionsFlow(SetupSteps, config_entries.OptionsFlow):
         return await self.display_step("init", user_input)
 
     async def finish(self, data):
+        revision = self.config_entry.options.get(REVISION_KEY)
+        if revision:
+            data[REVISION_KEY] = revision
         return self.async_create_entry(title="", data=data)

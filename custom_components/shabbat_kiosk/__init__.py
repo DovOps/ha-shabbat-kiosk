@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import logging
+
+from homeassistant.components import frontend, panel_custom
 
 import voluptuous as vol
 from homeassistant.components.http import StaticPathConfig
@@ -13,8 +16,11 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
 
 from .alert_controller import KioskController, store_key
-from .const import DEFAULT_DURATION, DOMAIN, STATIC_PATH
+from .backup import register_backup_commands
+from .const import DEFAULT_DURATION, DOMAIN, STATIC_PATH, SETUP_PANEL
 from .launch import store_key as display_store_key
+
+_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.SENSOR]
@@ -101,6 +107,7 @@ async def async_setup(hass, config):
     async_register_admin_service(hass, DOMAIN, "target_action", target_action, schema=ACTION_SCHEMA)
     hass.services.async_register(DOMAIN, "heartbeat", heartbeat, schema=HEARTBEAT_SCHEMA)
 
+    register_backup_commands(hass, controller)
     async_register_admin_service(hass, DOMAIN, "simulate", simulate, schema=SIMULATE_SCHEMA)
     async_register_admin_service(hass, DOMAIN, "configure", configure, schema=CONFIGURE_SCHEMA)
     return True
@@ -114,6 +121,20 @@ async def async_setup_entry(hass, entry):
     try:
         await manager.async_start()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        if not frontend.async_panel_exists(hass, SETUP_PANEL):
+            try:
+                await panel_custom.async_register_panel(
+                    hass, frontend_url_path=SETUP_PANEL,
+                    webcomponent_name="shabbat-kiosk-setup-panel",
+                    sidebar_title="Shabbat Kiosk", sidebar_icon="mdi:candle",
+                    module_url=f"{STATIC_PATH}/setup-panel.js",
+                    require_admin=True, config={"settings_entity": manager.ids.get("settings")},
+                )
+                manager.setup_panel_registered = True
+            except (HomeAssistantError, ValueError):
+                _LOGGER.warning("Unable to register the optional Shabbat Kiosk setup panel")
+        else:
+            _LOGGER.warning("Shabbat Kiosk setup panel URL is already occupied")
     except Exception:
         await manager.async_stop()
         hass.data[DOMAIN].pop(entry.entry_id, None)
@@ -130,6 +151,8 @@ async def async_unload_entry(hass, entry):
     """Stop only resources belonging to this entry."""
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
+    if getattr(entry.runtime_data, "setup_panel_registered", False):
+        frontend.async_remove_panel(hass, SETUP_PANEL)
     await entry.runtime_data.async_stop()
     hass.data[DOMAIN].pop(entry.entry_id, None)
     return True

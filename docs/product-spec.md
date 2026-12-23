@@ -1,6 +1,6 @@
 # Shabbat Kiosk product specification
 
-**Status** — Standalone HA setup, persistent Oref controller, administrator simulator, managed profile widgets, launch target lifecycle, optional Shabbat Flow, synagogue schedule and blueprint widgets, and six selectable locales implemented in development. See the [current milestone](../specs/004-optional-content-providers/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
+**Status** — Standalone HA setup, persistent Oref controller, administrator simulator, managed profile widgets, launch target lifecycle, optional Shabbat Flow, synagogue schedule and blueprint widgets, six selectable locales, guided dashboard setup, configuration backup and restore, reproducible HACS packaging and a project microsite implemented in development. See the [current milestone](../specs/005-onboarding-release-site/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
 
 ## 1. Purpose and architecture
 
@@ -137,7 +137,7 @@ claiming full interoperability.
    including generic readings, dated manual/calendar/entity synagogue schedules,
    notices, plan status and read-only blueprint artwork with live state markers.
    English, Hebrew, French, Spanish, Russian and Arabic are configurable.
-   Guided Lovelace dashboard creation and automatic floorplan import remain pending.
+   Guided Lovelace dashboard creation is implemented. Automatic floorplan import remains pending.
 3. Generic target lifecycle with browser, Echo Show script, Fully Kiosk
    Browser and HA script adapters implemented, with persistent opt-in
    scheduling, bounded retry, restoration and observed health. Demonstrate
@@ -146,8 +146,12 @@ claiming full interoperability.
 5. Oref provider contract, state persistence and management simulator are
    implemented in development. Complete installed-provider version compatibility,
    physical target/audio delivery and live-cycle acceptance before migration.
-6. Installation docs, versioned packaging, localization, upgrades,
-   configuration export/import and HACS release readiness.
+6. Guided administrator onboarding, configuration-only export/import with
+   explicit review, paused schedules and interrupted import recovery,
+   installation documentation, reproducible HACS ZIP and automated release
+   qualification are implemented. A responsive project website and GitHub
+   Pages workflow are included. Versioned release publication, Pages
+   enablement and physical acceptance remain pending.
 
 ## 6. Community research
 

@@ -98,6 +98,8 @@ class KioskController:
         self.flow = FlowReader(hass, self.settings["flow_enabled"])
 
     async def async_start(self):
+        await self.displays.async_start()
+        self.flow = FlowReader(self.hass, self.settings["flow_enabled"])
         try:
             saved = await self.store.async_load() or {}
             records = saved.get("records", {})
@@ -126,7 +128,6 @@ class KioskController:
         self.unsubscribers.append(self.hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STARTED, self._started
         ))
-        await self.displays.async_start()
         if self.settings["flow_enabled"]:
             self.unsubscribers.append(async_track_time_interval(
                 self.hass, self._refresh_flow, timedelta(seconds=30)
@@ -367,5 +368,7 @@ class KioskController:
 
     async def async_configure_backoff(self, minutes):
         # Persist in the config entry. The options update listener reloads it.
-        values = {**self.settings, "amber_backoff_minutes": minutes}
-        self.hass.config_entries.async_update_entry(self.entry, options=values)
+        async with self.displays.lock:
+            self.displays._available()
+            values = {**self.settings, "amber_backoff_minutes": minutes}
+            self.hass.config_entries.async_update_entry(self.entry, options=values)

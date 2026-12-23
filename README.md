@@ -13,26 +13,34 @@ display launch targets. The display manager supports browser, Echo Show,
 generic HA script and Fully Kiosk Browser targets, with an opt-in
 observance schedule and independent target health, optional read-only Shabbat
 Flow summary, dated synagogue schedules, state-aware blueprint widgets and
-six selectable display languages. Physical display acceptance and the first
-versioned HACS release remain follow-on work.
+six selectable display languages. Version 0.5.0-dev.1 adds a guided
+administrator setup panel, configuration backup and restore, reproducible
+HACS packaging and a public project microsite. Physical display acceptance
+and publication of a versioned release remain follow-on work.
 
 - [Product specification](docs/product-spec.md)
 - [Community ecosystem research](docs/ecosystem.md)
 - [Portable foundation](specs/001-portable-foundation/spec.md)
 - [HA integration and Oref simulator](specs/002-ha-integration-simulator/spec.md)
 - [Widgets and launch targets](specs/003-widgets-launch-targets/spec.md)
-- [Current milestone specification](specs/004-optional-content-providers/spec.md)
-- [Implementation plan](specs/004-optional-content-providers/plan.md)
-- [Task status](specs/004-optional-content-providers/tasks.md)
-- [Verification record](specs/004-optional-content-providers/verification.md)
+- [Optional content providers and languages](specs/004-optional-content-providers/spec.md)
+- [Current milestone specification](specs/005-onboarding-release-site/spec.md)
+- [Implementation plan](specs/005-onboarding-release-site/plan.md)
+- [Task status](specs/005-onboarding-release-site/tasks.md)
+- [Verification record](specs/005-onboarding-release-site/verification.md)
 
 ## Install a development build
 
 Use a separate test instance running Home Assistant 2026.12.3 or later.
-For manual installation, copy the entire
-`custom_components/shabbat_kiosk` directory to the instance's
-`custom_components` directory and restart HA. The repository has the
-HACS integration structure. A versioned HACS release is pending.
+
+- For HACS, [add Shabbat Kiosk as a custom integration repository](https://my.home-assistant.io/redirect/hacs_repository/?owner=DovOps&repository=ha-shabbat-kiosk&category=integration).
+  The repository is structured for HACS, with versioned ZIP assets ready for
+  the first tagged release.
+- For manual installation, copy the entire
+  `custom_components/shabbat_kiosk` directory to the instance's
+  `custom_components` directory, or extract the qualified development ZIP
+  from [Isolated checks](https://github.com/DovOps/ha-shabbat-kiosk/actions/workflows/checks.yml)
+  into `<ha-config>/custom_components/shabbat_kiosk/`. Restart HA.
 
 1. Open Settings → Devices & services → Add integration → Shabbat Kiosk.
 2. Configure optional calendar, weather and observance entity bindings,
@@ -47,13 +55,24 @@ HACS integration structure. A versioned HACS release is pending.
    TTS (one HA TTS entity and allowed media players) or Alexa Media Player
    (allowed media players). Optionally list related automation entities for
    read-only management diagnostics.
-5. Add the following dashboard resource as a JavaScript module in Settings →
-   Dashboards → Resources (advanced mode may be required).
+5. Open the administrator-only **Shabbat Kiosk** sidebar panel
+   (`/shabbat-kiosk-setup`). Select Dashboard setup, choose a unique dashboard
+   path, review the profile and target views, then confirm creation.
+6. Open one of the generated views. Copy the corresponding view URL into
+   each launch target in Display manager.
 
-       /shabbat_kiosk/static/shabbat-kiosk-card.js
+The setup panel includes Display manager, Oref manager, Configuration backup
+and a link to Integration settings. The wizard uses HA's storage dashboard
+and resource APIs. It reuses the module resource when available and creates
+a new dashboard at the chosen path. If YAML-managed resources are in use,
+the wizard provides manual instructions and generated dashboard configuration.
 
-6. Create a panel view with a display card. Use the same profile name as
-   specified in the options flow.
+For manual setup, add the following JavaScript module resource in Settings →
+Dashboards → Resources (advanced mode may be required).
+
+    /shabbat_kiosk/static/shabbat-kiosk-card.js
+
+Create a panel view using a configured profile.
 
 ```yaml
 type: custom:shabbat-kiosk-display
@@ -64,6 +83,30 @@ Open the integration's Configure action to change preferences and sources.
 The display reads `sensor.shabbat_kiosk_settings` automatically. If renamed,
 provide its current entity ID using `settings_entity` in each card's YAML.
 Explicit card options override integration defaults.
+
+## Back up and restore configuration
+
+Open Configuration backup in the administrator setup panel. Download a
+versioned JSON file containing integration preferences, profile layouts,
+source mappings and target definitions. Keep this file private, since it can
+include entity IDs, schedule text, dashboard URLs and device references.
+
+On the destination installation, choose the backup and select Review
+configuration. Inspect the current and imported configuration counts, source
+diagnostics and optional provider settings. The review reports missing or
+unavailable entities and missing devices. Confirm replacement when ready.
+Imported automatic launch schedules are paused by default. Enable them
+explicitly only after reviewing the destination's target mappings.
+
+The entire file is validated before application. The review is tied to the
+file and current configuration, and must be repeated if either changes.
+A recovery record allows an interrupted import to finish after restart.
+The integration reloads after import and preserves its local Oref alert
+records. The file contains configuration only, excluding alert and
+simulation history, target execution progress, credentials and unrelated
+Home Assistant data. Local artwork references are included, so transfer the
+referenced artwork separately. Use guided setup to create a new Lovelace
+dashboard after importing.
 
 ## Configure display profiles and widgets
 
@@ -354,6 +397,35 @@ entity keeps theme and fullscreen activation locked. Optional alert presentation
 bindings are described in the feature specification. Set up the integration
 for the managed persistent controller and simulator.
 
+## Release packaging and microsite
+
+From the repository root, build the reproducible integration archive and
+check its checksum.
+
+    python3 scripts/package_release.py --tag v0.5.0-dev.1
+    (cd dist && shasum -a 256 -c shabbat_kiosk.zip.sha256)
+
+The archive contains the complete integration at its root. The automated
+checks upload the qualified ZIP and checksum as a workflow artifact. A
+matching version tag on a main-branch commit triggers the release workflow,
+which runs the isolated checks and publishes the HACS ZIP and checksum.
+Development version tags produce prereleases.
+
+Build and preview the website locally.
+
+    python3 scripts/build_site.py
+    python3 -m http.server 8765 --bind 127.0.0.1 --directory dist/site
+
+Open [the local microsite](http://127.0.0.1:8765/). The included interactive
+demo uses fictional data and runs entirely in the browser.
+
+To publish, enable GitHub Pages in the repository's
+[Pages settings](https://github.com/DovOps/ha-shabbat-kiosk/settings/pages)
+and select **GitHub Actions** as the source. Run the
+[Publish microsite workflow](https://github.com/DovOps/ha-shabbat-kiosk/actions/workflows/pages.yml)
+if an initial deployment is needed. The expected site URL is
+[https://dovops.github.io/ha-shabbat-kiosk/](https://dovops.github.io/ha-shabbat-kiosk/).
+
 ## Development
 
 Run the deterministic source tests:
@@ -368,6 +440,8 @@ CHROME_PATH with that binary:
     npm install --no-save --no-package-lock playwright-core
     CHROME_PATH=/path/to/chromium node tests/preview.browser.mjs
     CHROME_PATH=/path/to/chromium node tests/content.browser.mjs
+    python3 scripts/build_site.py
+    CHROME_PATH=/path/to/chromium node tests/onboarding.browser.mjs
 
 The browser test binds its fixture server to loopback and checks both themes,
 simulation priority, countdown, RTL, mobile/kiosk/desktop sizes, management
@@ -380,6 +454,8 @@ fictional entity state remain inside the disposable container.
 
     docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_integration.py
     docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_displays.py
+    python3 scripts/package_release.py
+    docker run --rm --network none --entrypoint python -e KIOSK_ARCHIVE=/repo/dist/shabbat_kiosk.zip -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_onboarding.py
 
 For the optional content contract test, use a source checkout of public
 Shabbat Flow and archive the reviewed revision, without any household

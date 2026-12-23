@@ -42,5 +42,7 @@
   verified in disposable HA. Physical display acceptance remains pending.
 - [x] H004 Add optional Shabbat Flow, synagogue schedule and read-only blueprint
   widgets and six-language settings. See [feature 004](../004-optional-content-providers/verification.md).
-- [ ] H005 Add guided dashboard creation and floorplan import, complete
-  physical display and installed-provider verification.
+- [x] H005 Add guided dashboard creation, configuration backup and restore,
+  packaging and project website. See [feature 005](../005-onboarding-release-site/verification.md).
+- [ ] H006 Complete automatic floorplan import, physical display and
+  installed-provider verification.

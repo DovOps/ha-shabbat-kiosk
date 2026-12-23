@@ -1,0 +1,59 @@
+name: Isolated checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Source tests
+        run: |
+          python3 -m unittest discover -s tests -v
+          node --test tests/*.test.mjs
+      - name: Install browser test runtime
+        run: |
+          npm install --no-save --no-package-lock playwright-core
+          npx playwright-core install --with-deps chromium
+      - name: Browser fixtures and static website
+        run: |
+          node tests/preview.browser.mjs
+          node tests/content.browser.mjs
+          python3 scripts/build_site.py
+          node tests/onboarding.browser.mjs
+      - name: Package and verify integration
+        run: |
+          python3 scripts/package_release.py
+          cd dist
+          sha256sum -c shabbat_kiosk.zip.sha256
+      - name: Pull isolated HA Core runtime
+        run: docker pull ghcr.io/home-assistant/home-assistant:2026.12.3
+      - name: Actual Core regression and packaged installation
+        run: |
+          docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_integration.py
+          docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_displays.py
+          docker run --rm --network none --entrypoint python -e KIOSK_ARCHIVE=/repo/dist/shabbat_kiosk.zip -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_onboarding.py
+      - name: Fetch reviewed public Flow source
+        uses: actions/checkout@v4
+        with:
+          repository: DovOps/ha-shabbat-flow
+          ref: 3564a284f44634ec3110d2edd48abcf34728d47d
+          path: dist/flow-fixture
+      - name: Actual Core optional content contract
+        run: docker run --rm --network none --entrypoint python -e FLOW_SOURCE=/flow/custom_components/shabbat_flow -v "$PWD:/repo:ro" -v "$PWD/dist/flow-fixture:/flow:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_content.py
+      - name: Upload qualified integration package
+        uses: actions/upload-artifact@v4
+        with:
+          name: shabbat-kiosk-package
+          path: |
+            dist/shabbat_kiosk.zip
+            dist/shabbat_kiosk.zip.sha256

@@ -1,0 +1,5 @@
+# Research
+
+- [HA Core Lovelace WebSocket source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lovelace/websocket.py) and actual 2026.12.3 Core container confirm admin config save, dashboard CRUD, resource listing/create and storage/YAML mode information. Resource collection must be loaded before mutation. The panel uses native WebSocket commands and never writes HA storage directly.
+- [HACS integration requirements](https://hacs.xyz/docs/publish/integration/) require one integration directory, complete manifest and a brand icon. [HACS metadata and release versions](https://hacs.xyz/docs/publish/start/) document zip_release, filename and released tags. [HACS validation action](https://hacs.xyz/docs/publish/action/) supports integration checks.
+- [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) document configure-pages, upload-pages-artifact, deploy-pages, deployment permissions and repository-owner enablement.

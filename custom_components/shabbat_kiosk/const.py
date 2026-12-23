@@ -5,6 +5,8 @@ STATIC_PATH = "/shabbat_kiosk/static"
 SIMULATION_EVENT = "shabbat_kiosk_simulation"
 DEFAULT_BACKOFF = 20
 DEFAULT_DURATION = 60
+MAX_TARGETS = 16
+SETUP_PANEL = "shabbat-kiosk-setup"
 LANGUAGES = ("en", "he", "fr", "es", "ru", "ar")
 DISPLAY_ENTITIES = {
     "candle_lighting": ["sensor", "input_datetime"],

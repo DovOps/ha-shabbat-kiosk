@@ -1,4 +1,6 @@
 {
   "name": "Shabbat Kiosk",
-  "homeassistant": "2026.12.3"
+  "homeassistant": "2026.12.3",
+  "zip_release": true,
+  "filename": "shabbat_kiosk.zip"
 }

@@ -1,0 +1,6 @@
+Shabbat Kiosk
+
+The Spec Kit scaffolding in .specify/ and the generated skills in
+.agents/skills/ originate from GitHub Spec Kit v1.5.1
+(https://github.com/github/spec-kit), distributed under the MIT license.
+See licenses/spec-kit-MIT.txt for its copyright and license text.
