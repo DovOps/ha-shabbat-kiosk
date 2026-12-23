@@ -31,10 +31,11 @@
 
 ## Future feature handoffs
 
-- [ ] H001 Register the HA integration/config-entry and resource,
+- [x] H001 Register the HA integration/config-entry and resource,
   add provider availability/restart storage and admin service with confirmed
   test events, audio target selection and simulation lifetime. Follow
-  SK-11 through SK-17 and isolate real alert entities.
+  SK-11 through SK-17 and isolate real alert entities. See
+  [feature 002](../002-ha-integration-simulator/verification.md).
 - [ ] H002 Add guided configurable dashboard/profile/widgets including
   synagogue, blueprint and Shabbat Flow adapters.
 - [ ] H003 Add target scheduling and visible/fullscreen heartbeat adapters,

@@ -1,6 +1,6 @@
 # Shabbat Kiosk product specification
 
-**Status** — Initial standalone development. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
+**Status** — Standalone HA setup, persistent Oref controller and administrator simulator implemented in development. See the [current milestone](../specs/002-ha-integration-simulator/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
 
 ## 1. Purpose and architecture
 
@@ -47,7 +47,7 @@ levels](#7-verification-and-migration).
 | W-05 | Alerts | Distinct household and broader-area status plus emergency header override when enabled. |
 | W-06 | Synagogue schedule | Configured calendar, schedule feed or manual entries, including bilingual labels, applicable date, last published time and stale indication. |
 | W-07 | Blueprint | Read-only floorplan or compatible HA visualization, preserving device state graphics without control gestures. |
-| W-08 | Shabbat Flow | Optional upcoming/current plan summary, armed/running status, next planned change and read-only schedule. |
+| W-08 | Shabbat Flow | Optional upcoming/current plan summary, Automation Active for armed/running plans and Not Activated for inactive plans (separate unavailable state), next planned change and read-only schedule. |
 | W-09 | Entity widget | Configurable status and measurements with label/icon/unit/formatting. |
 | W-10 | Notice | Optional plain-text announcements or reminders configured in advance. |
 | W-11 | Countdown | Prominent minutes until the selected upcoming candle-lighting timestamp. Default starts two hours before the event; clock for 32 seconds, countdown for 8 seconds per 40-second cycle. Whole minutes rounded up, clock restored at candle lighting; stable layout. |
@@ -139,9 +139,9 @@ claiming full interoperability.
 3. Generic target lifecycle with browser, Echo Show, Fully Kiosk Browser and
    HA script adapters; demonstrate full-observance endurance.
 4. Optional Shabbat Flow read-only adapter and absence-of-integration tests.
-5. Complete Oref provider contract, state persistence, version compatibility,
-   management simulator, target-specific test delivery and live-cycle
-   acceptance checks. Reuse foundation tests and migrate after review.
+5. Oref provider contract, state persistence and management simulator are
+   implemented in development. Complete installed-provider version compatibility,
+   physical target/audio delivery and live-cycle acceptance before migration.
 6. Installation docs, versioned packaging, localization, upgrades,
    configuration export/import and HACS release readiness.
 

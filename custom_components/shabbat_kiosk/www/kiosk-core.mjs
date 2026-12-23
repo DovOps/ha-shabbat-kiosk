@@ -94,7 +94,7 @@ export function formatDate(value, {language = "en", timezone} = {}) {
  * The backend supplies the actual alert/clearance classification; this function
  * holds the last observed urgency during a frontend disconnect.
  */
-export function selectPresentation({live, simulation, previousUrgency = null, alertConfigured = false, now}) {
+export function selectPresentation({live, simulation, previousUrgency = null, alertConfigured = false, profile = "default", now}) {
   const actual = ALERT_PHASES.has(live?.state) ? live.state : "unavailable";
   const sourceAvailable = live?.attributes?.source_available === true;
   // An unconfigured optional adapter does not create an unavailable warning.
@@ -126,6 +126,7 @@ export function selectPresentation({live, simulation, previousUrgency = null, al
   const test = phase === "normal" && sourceAvailable &&
     simulation?.attributes?.test === true &&
     simulation?.attributes?.show_on_kiosk === true &&
+    (!simulation.attributes.target_profile || simulation.attributes.target_profile === profile) &&
     Number.isFinite(expires) && expires * 1000 > now &&
     SIMULATION_PHASES.has(simulation.state);
 
@@ -135,5 +136,17 @@ export function selectPresentation({live, simulation, previousUrgency = null, al
     sourceAvailable,
     urgency,
     record,
+  };
+}
+
+
+/** Merge explicit card overrides into the integration's published defaults. */
+export function resolveDisplayConfig(raw = {}, defaults = {}) {
+  return {
+    ...defaults,
+    ...raw,
+    profile: raw.profile || defaults.profiles?.[0] || "default",
+    entities: {...(defaults.entities || {}), ...(raw.entities || {})},
+    countdown: normalizeCountdown({...(defaults.countdown || {}), ...(raw.countdown || {})}),
   };
 }

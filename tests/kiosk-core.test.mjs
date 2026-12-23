@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   normalizeCountdown, timestamp, countdownRemaining, canChangeTheme,
-  entityOf, formatTime, selectPresentation,
+  entityOf, formatTime, selectPresentation, resolveDisplayConfig,
 } from "../custom_components/shabbat_kiosk/www/kiosk-core.mjs";
 
 test("countdown uses the actual candle-lighting instant and bounded cycle", () => {
@@ -68,4 +68,21 @@ test("strict display-sharing opt-in, expiration, and optional provider", () => {
   assert.equal(simulate({show_on_kiosk:true,expires_at:9}).phase,"normal");
   assert.equal(selectPresentation({now:2000}).phase,"normal");
   assert.equal(selectPresentation({alertConfigured:true,now:2000}).phase,"unavailable");
+});
+
+test("integration defaults and explicit card overrides preserve profile isolation", () => {
+  const defaults = {theme:"light",entities:{weather:"weather.example",simulation:"sensor.tests"},
+    countdown:{lead_minutes:120,cycle_seconds:40}};
+  const config = resolveDisplayConfig({profile:"spare",theme:"dark",entities:{weather:"weather.other"},
+    countdown:{lead_minutes:90}},defaults);
+  assert.equal(config.profile,"spare");
+  assert.equal(config.theme,"dark");
+  assert.equal(config.entities.weather,"weather.other");
+  assert.equal(config.entities.simulation,"sensor.tests");
+  assert.equal(config.countdown.lead_minutes,90);
+  const live = {state:"normal",attributes:{source_available:true}};
+  const simulation = {state:"warning",attributes:{test:true,show_on_kiosk:true,target_profile:"spare",expires_at:60}};
+  const base = {live,alertConfigured:true,simulation,now:2000};
+  assert.equal(selectPresentation({...base,profile:"default"}).phase,"normal");
+  assert.equal(selectPresentation({...base,profile:"spare"}).phase,"warning");
 });

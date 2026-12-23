@@ -37,6 +37,10 @@ def normalize(raw, area=None):
         }
     except (KeyError, TypeError, ValueError, OverflowError):
         return None
+    if not isinstance(record["area"], str) or not record["area"].strip():
+        return None
+    if not isinstance(record["source"], str):
+        return None
     return record
 
 
@@ -59,9 +63,7 @@ def apply_record(known, record, areas):
         return False
     previous = known.get(record["area"])
     if previous:
-        if record["timestamp"] <= previous["timestamp"] and not (
-            previous["source"] == "unverified" and category in ACTIVE_CATEGORIES
-        ):
+        if record["timestamp"] <= previous["timestamp"]:
             return False
         if previous["category"] in ACTIVE_CATEGORIES and category == 14:
             return False

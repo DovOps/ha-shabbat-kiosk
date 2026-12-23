@@ -1,7 +1,8 @@
 import {
-  normalizeCountdown, timestamp, countdownRemaining, canChangeTheme,
-  entityOf, usefulState, formatTime, formatDate, selectPresentation,
+  timestamp, countdownRemaining, canChangeTheme,
+  entityOf, usefulState, formatTime, formatDate, selectPresentation, resolveDisplayConfig,
 } from "./kiosk-core.mjs";
+import "./shabbat-kiosk-admin.js";
 
 const WORDS = {
   en: {
@@ -57,21 +58,36 @@ const WEATHER = {
 export class ShabbatKioskDisplay extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("Configure the Shabbat Kiosk display.");
-    this.config = {
-      ...config,
-      entities: config.entities || {},
-      countdown: normalizeCountdown(config.countdown || {}),
-    };
-    this.themeKey = "shabbat-kiosk.theme." + (this.config.profile || "default");
-    this.theme = this.config.theme === "dark" ? "dark" : "light";
-    try {
-      const saved = localStorage.getItem(this.themeKey);
-      if (saved === "dark" || saved === "light") this.theme = saved;
-    } catch {}
-    // A new configuration may select a different area/status entity.
-    this.urgency = null;
+    this.rawConfig = config;
+    this.settingsDefaults = {};
+    this.resolveConfig();
     if (!this.shadowRoot) this.build();
     this.update();
+  }
+
+  resolveConfig() {
+    if (!this.rawConfig) return;
+    const settingsId = this.rawConfig.settings_entity === false
+      ? null
+      : this.rawConfig.settings_entity || "sensor.shabbat_kiosk_settings";
+    const settings = entityOf(this._hass, settingsId);
+    if (settings?.state === "ready" && settings.attributes?.display) {
+      this.settingsDefaults = settings.attributes.display;
+    }
+    const previousAlert = this.config?.entities?.alert_phase;
+    this.config = resolveDisplayConfig(this.rawConfig, this.settingsDefaults);
+    if (previousAlert && previousAlert !== this.config.entities.alert_phase) this.urgency = null;
+    const key = "shabbat-kiosk.theme." + this.config.profile;
+    const preferred = this.config.theme === "dark" ? "dark" : "light";
+    if (this.themeKey !== key || this.defaultTheme !== preferred) {
+      this.themeKey = key;
+      this.defaultTheme = preferred;
+      this.theme = preferred;
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === "dark" || saved === "light") this.theme = saved;
+      } catch {}
+    }
   }
 
   build() {
@@ -274,7 +290,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     const words = this.words;
     const presentation = selectPresentation({
       live:this.entity("alert_phase"), simulation:this.entity("simulation"),
-      previousUrgency:this.urgency, alertConfigured:Boolean(this.config.entities.alert_phase), now,
+      previousUrgency:this.urgency, alertConfigured:Boolean(this.config.entities.alert_phase), profile:this.config.profile, now,
     });
     this.urgency = presentation.urgency;
     const {phase, simulation, sourceAvailable, record} = presentation;
@@ -332,7 +348,8 @@ export class ShabbatKioskDisplay extends HTMLElement {
   now() { return Date.now(); }
 
   update(now = this.now()) {
-    if (!this.config || !this.shadowRoot) return;
+    if (!this.rawConfig || !this.shadowRoot) return;
+    this.resolveConfig();
     this.applyTheme();
     this.renderCalendar(now);
     this.renderWeather();

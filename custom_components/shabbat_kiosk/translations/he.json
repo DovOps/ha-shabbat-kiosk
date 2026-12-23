@@ -1,0 +1,149 @@
+{
+  "title": "מסך שבת",
+  "config": {
+    "step": {
+      "user": {
+        "title": "הגדרות מסך שבת",
+        "description": "בחר ישויות והגדרות תצוגה. ניתן להשאיר מקורות אופציונליים ריקים.",
+        "data": {
+          "title": "כותרת התצוגה",
+          "language": "שפה",
+          "timezone": "אזור זמן (אופציונלי)",
+          "theme": "ערכת נושא ברירת מחדל",
+          "seconds": "הצגת שניות",
+          "hour12": "שעון 12 שעות",
+          "countdown_enabled": "הפעל ספירה לאחור להדלקת נרות",
+          "countdown_lead_minutes": "זמן תחילת ספירה לאחור (דקות)",
+          "countdown_cycle_seconds": "מחזור החלפה (שניות)",
+          "countdown_duration_seconds": "משך תצוגת הספירה (שניות)",
+          "profiles": "מזהי פרופילי תצוגה (אחד בכל שורה)",
+          "candle_lighting": "זמן הדלקת נרות",
+          "havdalah": "זמן צאת שבת",
+          "hebrew_date": "תאריך עברי",
+          "parasha": "פרשת השבוע",
+          "holiday": "חג",
+          "next_change": "השינוי המתוכנן הבא",
+          "weather": "מזג אוויר בחוץ",
+          "issur_melacha": "איסור מלאכה"
+        }
+      },
+      "alerts": {
+        "title": "התרעות והדמיה",
+        "description": "ניתן להתקין את המסך ללא ספק התרעות. הדמיה משותפת ושמע דורשים מקור בית תקין.",
+        "data": {
+          "oref_enabled": "הפעל חיבור אופציונלי לפיקוד העורף",
+          "home_alert": "חיישן התרעה בינארי לבית",
+          "all_alert": "חיישן התרעות בכל האזורים",
+          "oref_area_entities": "חיישני מצב אזור",
+          "oref_event_entities": "ישויות אירועים לאזורים",
+          "home_areas": "אזורי הבית (אחד בכל שורה, אופציונלי)",
+          "amber_backoff_minutes": "משך התרעה מקדימה (דקות)",
+          "related_automations": "אוטומציות רלוונטיות (תצוגה בלבד)",
+          "audio_mode": "אפשרות שמע לבדיקה",
+          "tts_entity": "ישות ספק TTS",
+          "audio_targets": "יעדי שמע מורשים לבדיקה"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "אזור זמן לא תקין",
+      "invalid_profiles": "יש להזין לפחות מזהה פרופיל תקין",
+      "invalid_countdown": "משך הספירה חייב להיות קצר ממחזור ההחלפה",
+      "missing_home_source": "נדרש חיישן בית",
+      "missing_audio_targets": "בחר יעד שמע מורשה",
+      "missing_tts": "בחר ספק TTS"
+    },
+    "abort": {
+      "already_configured": "מסך שבת כבר מוגדר"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "הגדרות מסך שבת",
+        "description": "בחר ישויות והגדרות תצוגה. ניתן להשאיר מקורות אופציונליים ריקים.",
+        "data": {
+          "title": "כותרת התצוגה",
+          "language": "שפה",
+          "timezone": "אזור זמן (אופציונלי)",
+          "theme": "ערכת נושא ברירת מחדל",
+          "seconds": "הצגת שניות",
+          "hour12": "שעון 12 שעות",
+          "countdown_enabled": "הפעל ספירה לאחור להדלקת נרות",
+          "countdown_lead_minutes": "זמן תחילת ספירה לאחור (דקות)",
+          "countdown_cycle_seconds": "מחזור החלפה (שניות)",
+          "countdown_duration_seconds": "משך תצוגת הספירה (שניות)",
+          "profiles": "מזהי פרופילי תצוגה (אחד בכל שורה)",
+          "candle_lighting": "זמן הדלקת נרות",
+          "havdalah": "זמן צאת שבת",
+          "hebrew_date": "תאריך עברי",
+          "parasha": "פרשת השבוע",
+          "holiday": "חג",
+          "next_change": "השינוי המתוכנן הבא",
+          "weather": "מזג אוויר בחוץ",
+          "issur_melacha": "איסור מלאכה"
+        }
+      },
+      "alerts": {
+        "title": "התרעות והדמיה",
+        "description": "ניתן להתקין את המסך ללא ספק התרעות. הדמיה משותפת ושמע דורשים מקור בית תקין.",
+        "data": {
+          "oref_enabled": "הפעל חיבור אופציונלי לפיקוד העורף",
+          "home_alert": "חיישן התרעה בינארי לבית",
+          "all_alert": "חיישן התרעות בכל האזורים",
+          "oref_area_entities": "חיישני מצב אזור",
+          "oref_event_entities": "ישויות אירועים לאזורים",
+          "home_areas": "אזורי הבית (אחד בכל שורה, אופציונלי)",
+          "amber_backoff_minutes": "משך התרעה מקדימה (דקות)",
+          "related_automations": "אוטומציות רלוונטיות (תצוגה בלבד)",
+          "audio_mode": "אפשרות שמע לבדיקה",
+          "tts_entity": "ישות ספק TTS",
+          "audio_targets": "יעדי שמע מורשים לבדיקה"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "אזור זמן לא תקין",
+      "invalid_profiles": "יש להזין לפחות מזהה פרופיל תקין",
+      "invalid_countdown": "משך הספירה חייב להיות קצר ממחזור ההחלפה",
+      "missing_home_source": "נדרש חיישן בית",
+      "missing_audio_targets": "בחר יעד שמע מורשה",
+      "missing_tts": "בחר ספק TTS"
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "אוטומטי",
+        "en": "English",
+        "he": "עברית"
+      }
+    },
+    "theme": {
+      "options": {
+        "light": "בהיר",
+        "dark": "כהה"
+      }
+    },
+    "audio_mode": {
+      "options": {
+        "none": "ללא שמע",
+        "tts": "TTS",
+        "alexa_media": "Alexa Media Player"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "settings": {
+        "name": "הגדרות מסך שבת"
+      },
+      "oref_home": {
+        "name": "מסך שבת · התרעות בבית"
+      },
+      "simulation": {
+        "name": "מסך שבת · הדמיה"
+      }
+    }
+  }
+}

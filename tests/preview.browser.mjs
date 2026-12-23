@@ -77,6 +77,69 @@ try {
       }
     }
   }
+  await page.evaluate(()=>{
+    const manager=document.createElement("shabbat-kiosk-admin");
+    manager.setConfig({});
+    document.body.append(manager);
+    const entity=(state,attributes={})=>({state,attributes});
+    window.testCalls=[];
+    window.testHass={
+      user:{is_admin:true},language:"en",connected:true,
+      callService:async (domain,service,data)=>window.testCalls.push({domain,service,data}),
+      states:{
+        "sensor.shabbat_kiosk_settings":entity("ready",{
+          live_entity:"sensor.example_live",simulation_entity:"sensor.example_sim",
+          display:{language:"en"},profiles:["default","spare"],amber_backoff_minutes:20,
+          audio_targets:["media_player.example_test"],related_automations:["automation.example"],
+        }),
+        "sensor.example_live":entity("normal",{source_available:true,areas:["Example"]}),
+        "sensor.example_sim":entity("idle"),
+        "media_player.example_test":entity("idle",{friendly_name:"Test speaker"}),
+      },
+    };
+    manager.hass=window.testHass;
+    window.testManager=manager;
+    window.scrollTo(0,document.body.scrollHeight);
+  });
+  await page.setViewportSize({width:1280,height:800});
+  const manager=page.locator("shabbat-kiosk-admin");
+  const button=kind=>manager.locator('[data-test="'+kind+'"]');
+  const confirm=async (kind,answers)=>{
+    let count=0;
+    const handler=async dialog=>{const answer=answers[count++];await (answer?dialog.accept():dialog.dismiss());};
+    page.on("dialog",handler);
+    try{await button(kind).click();await page.waitForTimeout(100);}
+    finally{page.off("dialog",handler);}
+    assert.equal(count,answers.length);
+  };
+  await confirm("warning",[false]);
+  assert.deepEqual(await page.evaluate(()=>window.testCalls),[]);
+  await confirm("warning",[true]);
+  assert.deepEqual((await page.evaluate(()=>window.testCalls)).at(-1).data,{kind:"warning",confirmed:true,duration_seconds:60});
+  await manager.locator("#profile").selectOption("spare");
+  await manager.locator("#audio").selectOption("media_player.example_test");
+  await confirm("shelter",[true,false]);
+  assert.equal((await page.evaluate(()=>window.testCalls)).length,1);
+  await confirm("shelter",[true,true]);
+  assert.deepEqual((await page.evaluate(()=>window.testCalls)).at(-1).data,{
+    kind:"shelter",confirmed:true,duration_seconds:60,target_profile:"spare",
+    audio_target:"media_player.example_test",confirm_audio:true,
+  });
+  await page.evaluate(()=>{
+    window.testHass.states["sensor.example_live"]={state:"shelter",attributes:{source_available:true}};
+    window.testManager.hass=window.testHass;
+  });
+  assert(await manager.locator("#profile").isDisabled());
+  assert(await manager.locator("#audio").isDisabled());
+  assert.equal(await manager.locator("#live").getAttribute("data-phase"),"shelter");
+  await page.evaluate(()=>{
+    window.testHass.user.is_admin=false;
+    window.testHass.states["sensor.shabbat_kiosk_settings"].attributes.display.language="he";
+    window.testManager.hass=window.testHass;
+  });
+  assert(await button("warning").isDisabled());
+  assert.equal(await manager.locator("ha-card").getAttribute("dir"),"rtl");
+  await manager.evaluate(el=>el.remove());
   assert.deepEqual(errors,[]);
   if(process.env.PREVIEW_SCREENSHOT_DIR){
     await mkdir(process.env.PREVIEW_SCREENSHOT_DIR,{recursive:true});

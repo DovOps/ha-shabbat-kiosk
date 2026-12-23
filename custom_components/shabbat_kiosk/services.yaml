@@ -1,0 +1,53 @@
+configure:
+  name: Configure alert backoff
+  description: Save the confirmed warning hold interval and reload the kiosk integration.
+  fields:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+    amber_backoff_minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+simulate:
+  name: Simulate kiosk alert
+  description: Dispatch an isolated, labeled simulation. Live provider entities remain independent.
+  fields:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+    kind:
+      required: true
+      selector:
+        select:
+          options:
+            - warning
+            - shelter
+            - all_clear
+            - stop
+    duration_seconds:
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 300
+          unit_of_measurement: s
+    target_profile:
+      description: Optional configured display profile. Leave empty for management preview only.
+      selector:
+        text:
+    audio_target:
+      description: Optional allowed media player for a clearly labeled spoken test.
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+    confirm_audio:
+      default: false
+      selector:
+        boolean:

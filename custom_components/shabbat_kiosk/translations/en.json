@@ -1,0 +1,149 @@
+{
+  "title": "Shabbat Kiosk",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Shabbat Kiosk display",
+        "description": "Select optional HA entities and display preferences. Leave optional sources empty to hide them.",
+        "data": {
+          "title": "Display title",
+          "language": "Language",
+          "timezone": "Time zone (optional)",
+          "theme": "Default theme",
+          "seconds": "Show seconds",
+          "hour12": "12-hour clock",
+          "countdown_enabled": "Enable candle-lighting countdown",
+          "countdown_lead_minutes": "Countdown lead time (minutes)",
+          "countdown_cycle_seconds": "Alternation interval (seconds)",
+          "countdown_duration_seconds": "Countdown display duration (seconds)",
+          "profiles": "Display profile identifiers (one per line)",
+          "candle_lighting": "Candle-lighting timestamp",
+          "havdalah": "Havdalah timestamp",
+          "hebrew_date": "Hebrew date",
+          "parasha": "Parasha",
+          "holiday": "Holiday",
+          "next_change": "Next planned change",
+          "weather": "Outside weather",
+          "issur_melacha": "Issur Melacha"
+        }
+      },
+      "alerts": {
+        "title": "Alert provider and simulator",
+        "description": "Oref is optional. Shared display and audio tests require a normal, available HOME provider.",
+        "data": {
+          "oref_enabled": "Enable optional Oref Alert provider",
+          "home_alert": "HOME alert binary sensor",
+          "all_alert": "All Areas alert binary sensor",
+          "oref_area_entities": "Area status sensors",
+          "oref_event_entities": "Area event entities",
+          "home_areas": "HOME alert areas (one per line, optional)",
+          "amber_backoff_minutes": "Amber warning backoff (minutes)",
+          "related_automations": "Relevant automations (read-only inventory)",
+          "audio_mode": "Optional test audio capability",
+          "tts_entity": "TTS provider entity",
+          "audio_targets": "Allowed test audio targets"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "Enter a valid IANA time zone.",
+      "invalid_profiles": "Enter one or more profile IDs using letters, numbers, hyphens or underscores.",
+      "invalid_countdown": "Countdown duration must be shorter than the interval.",
+      "missing_home_source": "Select a HOME alert sensor.",
+      "missing_audio_targets": "Select at least one allowed audio target.",
+      "missing_tts": "Select a TTS provider."
+    },
+    "abort": {
+      "already_configured": "Shabbat Kiosk is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Shabbat Kiosk display",
+        "description": "Select optional HA entities and display preferences. Leave optional sources empty to hide them.",
+        "data": {
+          "title": "Display title",
+          "language": "Language",
+          "timezone": "Time zone (optional)",
+          "theme": "Default theme",
+          "seconds": "Show seconds",
+          "hour12": "12-hour clock",
+          "countdown_enabled": "Enable candle-lighting countdown",
+          "countdown_lead_minutes": "Countdown lead time (minutes)",
+          "countdown_cycle_seconds": "Alternation interval (seconds)",
+          "countdown_duration_seconds": "Countdown display duration (seconds)",
+          "profiles": "Display profile identifiers (one per line)",
+          "candle_lighting": "Candle-lighting timestamp",
+          "havdalah": "Havdalah timestamp",
+          "hebrew_date": "Hebrew date",
+          "parasha": "Parasha",
+          "holiday": "Holiday",
+          "next_change": "Next planned change",
+          "weather": "Outside weather",
+          "issur_melacha": "Issur Melacha"
+        }
+      },
+      "alerts": {
+        "title": "Alert provider and simulator",
+        "description": "Oref is optional. Shared display and audio tests require a normal, available HOME provider.",
+        "data": {
+          "oref_enabled": "Enable optional Oref Alert provider",
+          "home_alert": "HOME alert binary sensor",
+          "all_alert": "All Areas alert binary sensor",
+          "oref_area_entities": "Area status sensors",
+          "oref_event_entities": "Area event entities",
+          "home_areas": "HOME alert areas (one per line, optional)",
+          "amber_backoff_minutes": "Amber warning backoff (minutes)",
+          "related_automations": "Relevant automations (read-only inventory)",
+          "audio_mode": "Optional test audio capability",
+          "tts_entity": "TTS provider entity",
+          "audio_targets": "Allowed test audio targets"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "Enter a valid IANA time zone.",
+      "invalid_profiles": "Enter one or more profile IDs using letters, numbers, hyphens or underscores.",
+      "invalid_countdown": "Countdown duration must be shorter than the interval.",
+      "missing_home_source": "Select a HOME alert sensor.",
+      "missing_audio_targets": "Select at least one allowed audio target.",
+      "missing_tts": "Select a TTS provider."
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Home Assistant default",
+        "en": "English",
+        "he": "עברית"
+      }
+    },
+    "theme": {
+      "options": {
+        "light": "Light",
+        "dark": "Dark"
+      }
+    },
+    "audio_mode": {
+      "options": {
+        "none": "Silent only",
+        "tts": "TTS",
+        "alexa_media": "Alexa Media Player"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "settings": {
+        "name": "Shabbat Kiosk Settings"
+      },
+      "oref_home": {
+        "name": "Shabbat Kiosk HOME Alert"
+      },
+      "simulation": {
+        "name": "Shabbat Kiosk Simulation"
+      }
+    }
+  }
+}
