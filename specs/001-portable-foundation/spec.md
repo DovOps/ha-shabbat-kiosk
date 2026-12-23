@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: In development
+**Status**: Portable source and isolated browser verification complete; HA integration milestone tracked separately
 
 **Input**: Establish a portable source baseline from the approved product
 specification and a private reference, preserving existing installations.

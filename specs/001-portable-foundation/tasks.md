@@ -11,22 +11,22 @@
 
 ## Phase 2 — Portable logic (FR-002 to FR-005)
 
-- [ ] T004 Port the provider-specific pure Oref record model with generic
+- [x] T004 Port the provider-specific pure Oref record model with generic
   fixtures and focused clearance/latch tests.
-- [ ] T005 Implement clock/countdown, theme gate, and simulated/live
+- [x] T005 Implement clock/countdown, theme gate, and simulated/live
   presentation priority with deterministic Node tests.
 
 ## Phase 3 — Rendering and preview (FR-002, FR-003, FR-005, FR-006)
 
-- [ ] T006 Implement a reusable, configurable read-only kiosk card.
-- [ ] T007 Create a fictional local preview with simulation controls for
+- [x] T006 Implement a reusable, configurable read-only kiosk card.
+- [x] T007 Create a fictional local preview with simulation controls for
   normal, warning, shelter, all-clear and stop.
 
 ## Phase 4 — Verification
 
-- [ ] T008 Run tests and inspect responsive fixture rendering in both themes.
-- [ ] T009 Document actual verification and outstanding integration tasks.
-- [ ] T010 Inspect staged source/specs for private content and verify
+- [x] T008 Run tests and inspect responsive fixture rendering in both themes.
+- [x] T009 Document actual verification and outstanding integration tasks.
+- [x] T010 Inspect staged source/specs for private content and verify
   signed-off commits.
 
 ## Future feature handoffs

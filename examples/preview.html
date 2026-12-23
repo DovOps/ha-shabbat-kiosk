@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shabbat Kiosk · Offline preview</title>
+  <style>
+    body { margin:0; background:#e5eae5; color:#223946; font-family:system-ui,sans-serif; }
+    .toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px 16px; background:#fff; border-bottom:1px solid #ccd8d0; }
+    .toolbar strong { margin-inline-end:6px; font-size:14px; }
+    .toolbar button,.toolbar select { font:inherit; padding:7px 11px; border:1px solid #c8d3d0; border-radius:6px; background:#f6f8f5; color:#233a49; cursor:pointer; }
+    .toolbar button[data-kind=warning] { background:#f4b83f; color:#2b1c08; }
+    .toolbar button[data-kind=shelter] { background:#b92532; color:white; }
+    .toolbar button[data-kind=all_clear] { background:#cef0d9; color:#154b2a; }
+    .label { font-size:12px; font-weight:750; letter-spacing:.02em; padding:6px 10px; border:1px solid currentColor; border-radius:6px; }
+    .toolbar button:focus-visible,.toolbar select:focus-visible { outline:2px solid #206294; outline-offset:2px; }
+    main { margin:0 auto; max-width:1920px; }
+    ha-card { display:block; }
+    ha-icon { display:inline-grid; place-items:center; width:var(--mdc-icon-size,24px); height:var(--mdc-icon-size,24px); font-size:var(--mdc-icon-size,24px); line-height:1; flex-shrink:0; }
+  </style>
+  <script type="module" src="../custom_components/shabbat_kiosk/www/shabbat-kiosk-card.js"></script>
+</head>
+<body>
+  <div class="toolbar" aria-label="Offline preview controls">
+    <span class="label">FIXTURE · SIMULATION · NOT LIVE</span>
+    <strong>Preview</strong>
+    <button data-kind="warning">Warning</button>
+    <button data-kind="shelter">Shelter alert</button>
+    <button data-kind="all_clear">All-clear</button>
+    <button data-kind="idle">Stop</button>
+    <button id="live">Mock live alert</button>
+    <button id="normal">Mock live normal</button>
+    <button id="countdown">45 min before candle lighting</button>
+    <button id="clock">Regular clock</button>
+    <label>Theme gate
+      <select id="observance">
+        <option value="off">Off</option><option value="on">On</option><option value="unavailable">Unavailable</option>
+      </select>
+    </label>
+    <label>Language
+      <select id="language"><option value="en">English</option><option value="he">עברית</option></select>
+    </label>
+  </div>
+  <main><shabbat-kiosk-display id="kiosk"></shabbat-kiosk-display></main>
+  <script type="module">
+    // The fixture defines only visual icon stand-ins; HA provides actual icons.
+    if (!customElements.get("ha-icon")) {
+      const symbols = {
+        "mdi:candle":"🕯","mdi:home-outline":"⌂","mdi:map-marker-radius-outline":"◎",
+        "mdi:gesture-tap":"☝","mdi:weather-partly-cloudy":"⛅","mdi:weather-cloudy-question":"☁",
+        "mdi:weather-night":"☾","mdi:weather-sunny":"☀","mdi:lock-outline":"▣",
+        "mdi:alert-outline":"⚠","mdi:shield-alert-outline":"⚠","mdi:shield-check-outline":"✓",
+        "mdi:alert-circle-outline":"ⓘ"
+      };
+      customElements.define("ha-icon",class extends HTMLElement {
+        static observedAttributes=["icon"];
+        connectedCallback(){this.draw();}
+        attributeChangedCallback(){this.draw();}
+        draw(){this.textContent=symbols[this.getAttribute("icon")]||"•";this.setAttribute("aria-hidden","true");}
+      });
+    }
+
+    const kiosk=document.getElementById("kiosk");
+    const candle=Date.parse("2026-01-02T16:24:00+02:00");
+    let previewNow=candle-2700000;
+    const state=(value,attributes={})=>({state:value,attributes});
+    const states={
+      "sensor.example_candle_lighting":state("2026-01-02T16:24:00+02:00"),
+      "sensor.example_havdalah":state("2026-01-03T17:28:00+02:00"),
+      "sensor.example_hebrew_date":state("14 Tevet 5786"),
+      "sensor.example_parasha":state("Vayechi"),
+      "sensor.example_holiday":state("Shabbat"),
+      "sensor.example_next_change":state("Living area lights · 21:30"),
+      "weather.example_home":state("partlycloudy",{temperature:16,temperature_unit:"°C",attribution:"Fictional weather fixture"}),
+      "binary_sensor.example_issur":state("off"),
+      "binary_sensor.example_home_alert":state("off"),
+      "binary_sensor.example_all_alert":state("off"),
+      "sensor.example_live_alert":state("normal",{source_available:true}),
+      "sensor.example_simulation":state("idle",{test:true,show_on_kiosk:false}),
+    };
+    const config={
+      profile:"offline-fixture",language:"en",timezone:"Asia/Jerusalem",
+      entities:{
+        candle_lighting:"sensor.example_candle_lighting",havdalah:"sensor.example_havdalah",
+        hebrew_date:"sensor.example_hebrew_date",parasha:"sensor.example_parasha",
+        holiday:"sensor.example_holiday",next_change:"sensor.example_next_change",
+        weather:"weather.example_home",issur_melacha:"binary_sensor.example_issur",
+        home_alert:"binary_sensor.example_home_alert",all_alert:"binary_sensor.example_all_alert",
+        alert_phase:"sensor.example_live_alert",simulation:"sensor.example_simulation",
+      },
+    };
+    function draw(){
+      kiosk.hass={connected:true,language:config.language,config:{time_zone:config.timezone},states};
+      kiosk.update(previewNow);
+    }
+    await customElements.whenDefined("shabbat-kiosk-display");
+    // Keep simulated time exclusively in this preview. There is no HA
+    // connection object, authentication, event dispatcher or service interface.
+    kiosk.now=()=>previewNow;
+    kiosk.setConfig(config);
+    draw();
+    for(const button of document.querySelectorAll("[data-kind]")){
+      button.addEventListener("click",()=>{
+        const kind=button.dataset.kind;
+        states["sensor.example_simulation"]=state(kind,{test:true,show_on_kiosk:kind!=="idle",expires_at:previewNow/1000+60});
+        draw();
+      });
+    }
+    document.getElementById("live").addEventListener("click",()=>{
+      states["sensor.example_live_alert"]=state("shelter",{source_available:true,last_record:{title:"Fictional live-provider fixture"}});
+      states["binary_sensor.example_home_alert"]=state("on");
+      states["binary_sensor.example_all_alert"]=state("on");
+      draw();
+    });
+    document.getElementById("normal").addEventListener("click",()=>{
+      states["sensor.example_live_alert"]=state("normal",{source_available:true});
+      states["binary_sensor.example_home_alert"]=state("off");
+      states["binary_sensor.example_all_alert"]=state("off");
+      draw();
+    });
+    document.getElementById("countdown").addEventListener("click",()=>{previewNow=candle-2682000;draw();});
+    document.getElementById("clock").addEventListener("click",()=>{previewNow=candle-2700000;draw();});
+    document.getElementById("observance").addEventListener("change",event=>{
+      states["binary_sensor.example_issur"]=state(event.target.value);
+      draw();
+    });
+    document.getElementById("language").addEventListener("change",event=>{
+      config.language=event.target.value;kiosk.setConfig(config);
+      states["sensor.example_hebrew_date"]=state(config.language==="he"?"י״ד טבת תשפ״ו":"14 Tevet 5786");
+      states["sensor.example_parasha"]=state(config.language==="he"?"ויחי":"Vayechi");
+      states["sensor.example_holiday"]=state(config.language==="he"?"שבת":"Shabbat");
+      states["sensor.example_next_change"]=state(config.language==="he"?"תאורה · 21:30":"Living area lights · 21:30");
+      draw();
+    });
+  </script>
+</body>
+</html>
