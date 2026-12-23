@@ -15,5 +15,8 @@
   "documentation": "https://github.com/DovOps/ha-shabbat-kiosk",
   "issue_tracker": "https://github.com/DovOps/ha-shabbat-kiosk/issues",
   "integration_type": "service",
+  "categories": [
+    "productivity_information"
+  ],
   "iot_class": "local_push"
 }

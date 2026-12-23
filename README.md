@@ -2,7 +2,8 @@
 
 A standalone Home Assistant display for Shabbat and Yom Tov. Development
 draws on a working private reference and uses [Spec Kit](https://github.com/github/spec-kit)
-to guide the portable extension.
+to guide the portable extension. Visit the [project website](https://dovops.io/ha-shabbat-kiosk/)
+and [interactive demo](https://dovops.io/ha-shabbat-kiosk/demo.html).
 
 ## Project status
 
@@ -419,12 +420,11 @@ Build and preview the website locally.
 Open [the local microsite](http://127.0.0.1:8765/). The included interactive
 demo uses fictional data and runs entirely in the browser.
 
-To publish, enable GitHub Pages in the repository's
-[Pages settings](https://github.com/DovOps/ha-shabbat-kiosk/settings/pages)
-and select **GitHub Actions** as the source. Run the
-[Publish microsite workflow](https://github.com/DovOps/ha-shabbat-kiosk/actions/workflows/pages.yml)
-if an initial deployment is needed. The expected site URL is
-[https://dovops.github.io/ha-shabbat-kiosk/](https://dovops.github.io/ha-shabbat-kiosk/).
+The [published microsite](https://dovops.io/ha-shabbat-kiosk/) is hosted
+on GitHub Pages. Changes to site source trigger the
+[Publish microsite workflow](https://github.com/DovOps/ha-shabbat-kiosk/actions/workflows/pages.yml).
+The workflow can also be run manually. GitHub Actions is the publishing
+source in [Pages settings](https://github.com/DovOps/ha-shabbat-kiosk/settings/pages).
 
 ## Development
 

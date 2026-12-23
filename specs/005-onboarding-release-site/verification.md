@@ -22,14 +22,14 @@ devices, alerts or announcement automations were accessed.
 | Workflow syntax | Passed using actionlint |
 
 The packaged ZIP SHA-256 is
-`17d4a7505dbf042ad5580bd2d1d13c6c66e279e01addbee1ef878be009b3ad80`.
-The website and demo use fictional fixture data and have no Home Assistant
+`fa4ad8c0dfd78e758ef659a65fd90b7745d0ddd77ffb8a82264984d17cf2ed3d`.
+The final archive with category metadata was built twice and passed the packaged Core onboarding and recovery test again. The initial [GitHub isolated checks run](https://github.com/DovOps/ha-shabbat-kiosk/actions/runs/51306857050) completed successfully. The website and demo use fictional fixture data and have no Home Assistant
 connection.
 
 ## Release and migration boundaries
 
 The tag-triggered release workflow is configured. Publication of the first
 versioned GitHub release and HACS distribution remain separate release steps.
-The repository owner enables GitHub Pages with GitHub Actions as the source.
+GitHub Pages is enabled with GitHub Actions as the source. The first [deployment](https://github.com/DovOps/ha-shabbat-kiosk/actions/runs/51306857038) succeeded and both the public [microsite](https://dovops.io/ha-shabbat-kiosk/) and demo returned HTTP 200. The [HACS validation workflow](https://github.com/DovOps/ha-shabbat-kiosk/actions/runs/51306857071) succeeded; an informational manifest category warning prompted the productivity and information metadata addition.
 Physical Echo Show and other display endurance, installed optional provider
 acceptance and automatic existing floorplan import remain follow-on work.

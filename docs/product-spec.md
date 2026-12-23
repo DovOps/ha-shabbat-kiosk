@@ -150,8 +150,8 @@ claiming full interoperability.
    explicit review, paused schedules and interrupted import recovery,
    installation documentation, reproducible HACS ZIP and automated release
    qualification are implemented. A responsive project website and GitHub
-   Pages workflow are included. Versioned release publication, Pages
-   enablement and physical acceptance remain pending.
+   Pages workflow are included. The site is published on GitHub Pages. Versioned release publication
+   and physical acceptance remain pending.
 
 ## 6. Community research
 
