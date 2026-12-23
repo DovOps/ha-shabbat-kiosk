@@ -24,7 +24,8 @@
           "holiday": "Holiday",
           "next_change": "Next planned change",
           "weather": "Outside weather",
-          "issur_melacha": "Issur Melacha"
+          "issur_melacha": "Issur Melacha",
+          "flow_enabled": "Publish read-only Shabbat Flow summary to dashboard users"
         }
       },
       "alerts": {
@@ -81,7 +82,8 @@
           "holiday": "Holiday",
           "next_change": "Next planned change",
           "weather": "Outside weather",
-          "issur_melacha": "Issur Melacha"
+          "issur_melacha": "Issur Melacha",
+          "flow_enabled": "Publish read-only Shabbat Flow summary to dashboard users"
         }
       },
       "alerts": {
@@ -116,7 +118,11 @@
       "options": {
         "auto": "Home Assistant default",
         "en": "English",
-        "he": "עברית"
+        "he": "עברית",
+        "fr": "Français",
+        "es": "Español",
+        "ru": "Русский",
+        "ar": "العربية"
       }
     },
     "theme": {
@@ -146,6 +152,9 @@
       },
       "targets": {
         "name": "Shabbat Kiosk Display Targets"
+      },
+      "flow": {
+        "name": "Shabbat Kiosk Flow Summary"
       }
     }
   }

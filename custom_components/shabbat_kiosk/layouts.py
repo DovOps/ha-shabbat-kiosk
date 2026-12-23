@@ -1,12 +1,13 @@
 """Validation and defaults for managed display layouts and launch targets."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from math import isfinite
 import re
 from urllib.parse import parse_qsl, urlsplit
 
 from .configuration import PROFILE_PATTERN
+from .const import LANGUAGES
 
 DEFAULT_WIDGETS = [
     {"type": "times", "width": "full"},
@@ -14,7 +15,7 @@ DEFAULT_WIDGETS = [
 ]
 BUILTIN_TYPES = {"times", "calendar"}
 ENTITY_TYPES = {"entity", "schedule", "plan", "image"}
-WIDGET_TYPES = BUILTIN_TYPES | ENTITY_TYPES | {"notice"}
+WIDGET_TYPES = BUILTIN_TYPES | ENTITY_TYPES | {"notice", "shabbat_flow", "synagogue", "blueprint"}
 TARGET_TYPES = {"browser", "script", "echo_show", "fully_kiosk"}
 ENTITY_ID = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
 DEVICE_ID = re.compile(r"[a-f0-9]{32}")
@@ -58,6 +59,109 @@ def entity_id(value, domains=None):
     return value
 
 
+def date_value(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("Enter a date in YYYY-MM-DD format")
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError as exc:
+        raise ValueError("Enter a valid calendar date") from exc
+
+
+def manual_schedule(value):
+    value = text(value, 10000)
+    rows = []
+    for line in value.splitlines():
+        if not line.strip():
+            continue
+        parts = [part.strip() for part in line.split("|")]
+        if not 4 <= len(parts) <= 8:
+            raise ValueError("Schedule rows need date | time | English | Hebrew, with optional FR | ES | RU | AR")
+        day, clock, *labels = parts
+        date_value(day)
+        if clock and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", clock):
+            raise ValueError("Enter a 24-hour time (HH:MM) or leave blank for all day")
+        if not any(labels):
+            raise ValueError("Enter at least one schedule label")
+        rows.append(" | ".join([day, clock, *(text(value, 120) for value in labels)]))
+    if not rows or len(rows) > 100:
+        raise ValueError("Enter between one and 100 schedule rows")
+    return "\n".join(rows)
+
+
+def synagogue(raw):
+    source = choice(raw.get("source", "manual"), {"manual", "calendar", "entity"})
+    widget = {
+        "source": source,
+        "days": integer(raw.get("days", 7), 1, 14),
+        "max_rows": integer(raw.get("max_rows", 10), 1, 20),
+        "stale_days": integer(raw.get("stale_days", 7), 1, 90),
+    }
+    if source == "manual":
+        widget["manual_rows"] = manual_schedule(raw.get("manual_rows", ""))
+        widget["published_date"] = date_value(raw.get("published_date"))
+    elif source == "calendar":
+        widget["entity"] = entity_id(raw.get("entity"), {"calendar"})
+    else:
+        widget["entity"] = entity_id(raw.get("entity"))
+        widget["attribute"] = text(raw.get("attribute", "rows"), 80, required=True)
+        widget["published_attribute"] = text(raw.get("published_attribute", "published_at"), 80, required=True)
+    return widget
+
+
+def local_artwork(value):
+    value = text(value, 512, required=True)
+    if (not value.startswith("/local/") or any(char.isspace() for char in value)
+        or any(char in value for char in ("\\", "?", "#", "%"))
+        or any(part in {".", "..", ""} for part in value[7:].split("/"))):
+        raise ValueError("Artwork must use a clean /local/ image path")
+    if not value.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".avif")):
+        raise ValueError("Select a supported local image file")
+    return value
+
+
+def coordinate(value, minimum=0, maximum=100):
+    if type(value) not in {int, float} or not isfinite(value) or not minimum <= value <= maximum:
+        raise ValueError("Enter an in-range percentage")
+    return value
+
+
+def blueprint(raw):
+    source = choice(raw.get("source", "local"), {"local", "entity"})
+    widget = {"source": source}
+    if source == "local":
+        widget["image_path"] = local_artwork(raw.get("image_path"))
+    else:
+        widget["entity"] = entity_id(raw.get("entity"), {"image", "camera"})
+    markers = raw.get("markers", [])
+    if not isinstance(markers, list) or len(markers) > 40:
+        raise ValueError("Select at most 40 blueprint markers")
+    normalized = []
+    for raw_marker in markers:
+        if not isinstance(raw_marker, dict):
+            raise ValueError("Invalid blueprint marker")
+        mode = choice(raw_marker.get("mode", "both"), {"icon", "label", "both", "image"})
+        marker = {
+            "entity": entity_id(raw_marker.get("entity")),
+            "label": text(raw_marker.get("label", ""), 80),
+            "x": coordinate(raw_marker.get("x")),
+            "y": coordinate(raw_marker.get("y")),
+            "mode": mode,
+        }
+        if mode in {"icon", "both"} and raw_marker.get("icon"):
+            icon = text(raw_marker["icon"], 80, required=True)
+            if not re.fullmatch(r"mdi:[a-z0-9-]+", icon):
+                raise ValueError("Enter an mdi icon name")
+            marker["icon"] = icon
+        if mode == "image":
+            marker["on_image"] = local_artwork(raw_marker.get("on_image"))
+            marker["off_image"] = local_artwork(raw_marker.get("off_image"))
+            marker["image_width"] = coordinate(raw_marker.get("image_width", 15), 2, 100)
+        normalized.append(marker)
+    widget["markers"] = normalized
+    return widget
+
+
 def layout(raw):
     if not isinstance(raw, dict):
         raise ValueError("Layout must be an object")
@@ -83,10 +187,16 @@ def layout(raw):
                 widget["attribute"] = text(raw_widget["attribute"], 80, required=True)
         if kind == "notice":
             widget["text"] = text(raw_widget.get("text", ""), 1000, required=True)
+        elif kind == "shabbat_flow":
+            widget["max_rows"] = integer(raw_widget.get("max_rows", 5), 0, 12)
+        elif kind == "synagogue":
+            widget.update(synagogue(raw_widget))
+        elif kind == "blueprint":
+            widget.update(blueprint(raw_widget))
         widgets.append(widget)
     return {
         "theme": choice(raw.get("theme", "inherit"), {"inherit", "light", "dark"}),
-        "language": choice(raw.get("language", "inherit"), {"inherit", "en", "he"}),
+        "language": choice(raw.get("language", "inherit"), {"inherit", *LANGUAGES}),
         "font_scale": integer(raw.get("font_scale", 100), 75, 150),
         "show_weather": boolean(raw.get("show_weather", True)),
         "widgets": widgets,

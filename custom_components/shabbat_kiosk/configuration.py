@@ -59,6 +59,8 @@ def display_config(settings, ids):
     # A simulation entity can exist even when the live provider is disabled.
     if ids.get("simulation"):
         entities["simulation"] = ids["simulation"]
+    if ids.get("flow"):
+        entities["shabbat_flow"] = ids["flow"]
     return {
         "title": settings["title"],
         "language": None if settings["language"] == "auto" else settings["language"],

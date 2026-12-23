@@ -24,7 +24,8 @@
           "holiday": "חג",
           "next_change": "השינוי המתוכנן הבא",
           "weather": "מזג אוויר בחוץ",
-          "issur_melacha": "איסור מלאכה"
+          "issur_melacha": "איסור מלאכה",
+          "flow_enabled": "פרסום תקציר תוכנית Shabbat Flow למשתמשי לוח הבקרה (קריאה בלבד)"
         }
       },
       "alerts": {
@@ -81,7 +82,8 @@
           "holiday": "חג",
           "next_change": "השינוי המתוכנן הבא",
           "weather": "מזג אוויר בחוץ",
-          "issur_melacha": "איסור מלאכה"
+          "issur_melacha": "איסור מלאכה",
+          "flow_enabled": "פרסום תקציר תוכנית Shabbat Flow למשתמשי לוח הבקרה (קריאה בלבד)"
         }
       },
       "alerts": {
@@ -116,7 +118,11 @@
       "options": {
         "auto": "אוטומטי",
         "en": "English",
-        "he": "עברית"
+        "he": "עברית",
+        "fr": "Français",
+        "es": "Español",
+        "ru": "Русский",
+        "ar": "العربية"
       }
     },
     "theme": {
@@ -146,6 +152,9 @@
       },
       "targets": {
         "name": "יעדי תצוגה למסך שבת"
+      },
+      "flow": {
+        "name": "תקציר Shabbat Flow למסך שבת"
       }
     }
   }

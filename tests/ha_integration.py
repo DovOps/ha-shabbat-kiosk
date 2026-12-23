@@ -216,7 +216,7 @@ async def exercise(config_dir):
         hass.states.async_set("tts.example", "ready")
         hass.services.async_register("tts", "speak", lambda call: tts_calls.append(dict(call.data)))
         flow = await hass.config_entries.options.async_init(entry.entry_id)
-        await hass.config_entries.options.async_configure(flow["flow_id"], DISPLAY)
+        await hass.config_entries.options.async_configure(flow["flow_id"], {**DISPLAY,"language":"fr"})
         result = await hass.config_entries.options.async_configure(flow["flow_id"], {
             **ALERTS, "audio_mode": "tts", "tts_entity": "tts.example",
         })
@@ -226,7 +226,7 @@ async def exercise(config_dir):
             "confirmed": True, "kind": "all_clear", "audio_target": PLAYER, "confirm_audio": True,
         }, blocking=True, context=Context(user_id=admin.id))
         assert len(tts_calls) == 1 and tts_calls[0]["media_player_entity_id"] == PLAYER
-        assert "test only" in tts_calls[0]["message"]
+        assert "uniquement un test" in tts_calls[0]["message"]
         flow = await hass.config_entries.options.async_init(entry.entry_id)
         await hass.config_entries.options.async_configure(flow["flow_id"], {key: value for key, value in DISPLAY.items() if key != "weather"})
         result = await hass.config_entries.options.async_configure(flow["flow_id"], {

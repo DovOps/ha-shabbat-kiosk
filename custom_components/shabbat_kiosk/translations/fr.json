@@ -1,0 +1,161 @@
+{
+  "title": "Écran de Shabbat",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Affichage Shabbat",
+        "description": "Choisissez les entités HA et préférences d’affichage. Laissez les sources facultatives vides pour les masquer.",
+        "data": {
+          "title": "Titre de l’affichage",
+          "language": "Langue",
+          "timezone": "Fuseau horaire (facultatif)",
+          "theme": "Thème par défaut",
+          "seconds": "Afficher les secondes",
+          "hour12": "Horloge 12 heures",
+          "countdown_enabled": "Activer le compte à rebours des bougies",
+          "countdown_lead_minutes": "Anticipation du compte à rebours (minutes)",
+          "countdown_cycle_seconds": "Intervalle d’alternance (secondes)",
+          "countdown_duration_seconds": "Durée du compte à rebours (secondes)",
+          "profiles": "Identifiants de profils (un par ligne)",
+          "candle_lighting": "Date et heure d’allumage des bougies",
+          "havdalah": "Date et heure de Havdala",
+          "hebrew_date": "Date hébraïque",
+          "parasha": "Paracha",
+          "holiday": "Fête",
+          "next_change": "Prochain changement prévu",
+          "weather": "Météo extérieure",
+          "issur_melacha": "Issour melakha",
+          "flow_enabled": "Publier le résumé Shabbat Flow en lecture seule aux utilisateurs du tableau de bord"
+        }
+      },
+      "alerts": {
+        "title": "Source d’alerte et simulateur",
+        "description": "Oref est facultatif. Le partage et le son nécessitent une source locale normale et disponible.",
+        "data": {
+          "oref_enabled": "Activer la source facultative Oref",
+          "home_alert": "Capteur binaire d’alerte du domicile",
+          "all_alert": "Capteur binaire d’alerte toutes zones",
+          "oref_area_entities": "Capteurs d’état par zone",
+          "oref_event_entities": "Entités d’événements par zone",
+          "home_areas": "Zones d’alerte du domicile (une par ligne, facultatif)",
+          "amber_backoff_minutes": "Durée de préalerte orange (minutes)",
+          "related_automations": "Automatisations concernées (lecture seule)",
+          "audio_mode": "Audio de test facultatif",
+          "tts_entity": "Entité de synthèse vocale",
+          "audio_targets": "Appareils audio autorisés"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "Saisissez un fuseau horaire IANA valide.",
+      "invalid_profiles": "Saisissez des identifiants avec lettres, chiffres, tirets ou traits de soulignement.",
+      "invalid_countdown": "La durée du compte à rebours doit être inférieure à l’intervalle.",
+      "missing_home_source": "Sélectionnez un capteur d’alerte du domicile.",
+      "missing_audio_targets": "Sélectionnez au moins un appareil audio autorisé.",
+      "missing_tts": "Sélectionnez une source de synthèse vocale."
+    },
+    "abort": {
+      "already_configured": "Écran de Shabbat est déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Affichage Shabbat",
+        "description": "Choisissez les entités HA et préférences d’affichage. Laissez les sources facultatives vides pour les masquer.",
+        "data": {
+          "title": "Titre de l’affichage",
+          "language": "Langue",
+          "timezone": "Fuseau horaire (facultatif)",
+          "theme": "Thème par défaut",
+          "seconds": "Afficher les secondes",
+          "hour12": "Horloge 12 heures",
+          "countdown_enabled": "Activer le compte à rebours des bougies",
+          "countdown_lead_minutes": "Anticipation du compte à rebours (minutes)",
+          "countdown_cycle_seconds": "Intervalle d’alternance (secondes)",
+          "countdown_duration_seconds": "Durée du compte à rebours (secondes)",
+          "profiles": "Identifiants de profils (un par ligne)",
+          "candle_lighting": "Date et heure d’allumage des bougies",
+          "havdalah": "Date et heure de Havdala",
+          "hebrew_date": "Date hébraïque",
+          "parasha": "Paracha",
+          "holiday": "Fête",
+          "next_change": "Prochain changement prévu",
+          "weather": "Météo extérieure",
+          "issur_melacha": "Issour melakha",
+          "flow_enabled": "Publier le résumé Shabbat Flow en lecture seule aux utilisateurs du tableau de bord"
+        }
+      },
+      "alerts": {
+        "title": "Source d’alerte et simulateur",
+        "description": "Oref est facultatif. Le partage et le son nécessitent une source locale normale et disponible.",
+        "data": {
+          "oref_enabled": "Activer la source facultative Oref",
+          "home_alert": "Capteur binaire d’alerte du domicile",
+          "all_alert": "Capteur binaire d’alerte toutes zones",
+          "oref_area_entities": "Capteurs d’état par zone",
+          "oref_event_entities": "Entités d’événements par zone",
+          "home_areas": "Zones d’alerte du domicile (une par ligne, facultatif)",
+          "amber_backoff_minutes": "Durée de préalerte orange (minutes)",
+          "related_automations": "Automatisations concernées (lecture seule)",
+          "audio_mode": "Audio de test facultatif",
+          "tts_entity": "Entité de synthèse vocale",
+          "audio_targets": "Appareils audio autorisés"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "Saisissez un fuseau horaire IANA valide.",
+      "invalid_profiles": "Saisissez des identifiants avec lettres, chiffres, tirets ou traits de soulignement.",
+      "invalid_countdown": "La durée du compte à rebours doit être inférieure à l’intervalle.",
+      "missing_home_source": "Sélectionnez un capteur d’alerte du domicile.",
+      "missing_audio_targets": "Sélectionnez au moins un appareil audio autorisé.",
+      "missing_tts": "Sélectionnez une source de synthèse vocale."
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Réglage Home Assistant",
+        "en": "English",
+        "he": "עברית",
+        "fr": "Français",
+        "es": "Español",
+        "ru": "Русский",
+        "ar": "العربية"
+      }
+    },
+    "theme": {
+      "options": {
+        "light": "Clair",
+        "dark": "Sombre"
+      }
+    },
+    "audio_mode": {
+      "options": {
+        "none": "Silencieux uniquement",
+        "tts": "TTS",
+        "alexa_media": "Alexa Media Player"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "settings": {
+        "name": "Paramètres Écran de Shabbat"
+      },
+      "oref_home": {
+        "name": "Alerte domicile Écran de Shabbat"
+      },
+      "simulation": {
+        "name": "Simulation Écran de Shabbat"
+      },
+      "targets": {
+        "name": "Cibles d’affichage Écran de Shabbat"
+      },
+      "flow": {
+        "name": "Résumé Shabbat Flow"
+      }
+    }
+  }
+}

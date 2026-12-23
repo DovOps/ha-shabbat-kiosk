@@ -11,18 +11,20 @@ a reusable clock and status display, persistent local Oref alert state,
 administrator-controlled simulation, configurable widget layouts and named
 display launch targets. The display manager supports browser, Echo Show,
 generic HA script and Fully Kiosk Browser targets, with an opt-in
-observance schedule and independent target health. A dedicated Shabbat Flow
-adapter, richer source widgets and physical display acceptance are follow-on
-work.
+observance schedule and independent target health, optional read-only Shabbat
+Flow summary, dated synagogue schedules, state-aware blueprint widgets and
+six selectable display languages. Physical display acceptance and the first
+versioned HACS release remain follow-on work.
 
 - [Product specification](docs/product-spec.md)
 - [Community ecosystem research](docs/ecosystem.md)
 - [Portable foundation](specs/001-portable-foundation/spec.md)
 - [HA integration and Oref simulator](specs/002-ha-integration-simulator/spec.md)
-- [Current milestone specification](specs/003-widgets-launch-targets/spec.md)
-- [Implementation plan](specs/003-widgets-launch-targets/plan.md)
-- [Task status](specs/003-widgets-launch-targets/tasks.md)
-- [Verification record](specs/003-widgets-launch-targets/verification.md)
+- [Widgets and launch targets](specs/003-widgets-launch-targets/spec.md)
+- [Current milestone specification](specs/004-optional-content-providers/spec.md)
+- [Implementation plan](specs/004-optional-content-providers/plan.md)
+- [Task status](specs/004-optional-content-providers/tasks.md)
+- [Verification record](specs/004-optional-content-providers/verification.md)
 
 ## Install a development build
 
@@ -35,7 +37,8 @@ HACS integration structure. A versioned HACS release is pending.
 1. Open Settings → Devices & services → Add integration → Shabbat Kiosk.
 2. Configure optional calendar, weather and observance entity bindings,
    language, theme, clock and candle-lighting countdown. Enter named
-   display profiles, one per line.
+   display profiles, one per line. Optionally enable the read-only Shabbat Flow
+   summary for dashboard users.
 3. In the alert setup step, optionally enable Oref Alert. Choose its HOME
    binary sensor, optional area/status and event entities, and wider-area
    binary sensor. Specify HOME areas one per line, or use the HOME source's
@@ -77,19 +80,114 @@ resize the body widgets in the editor. The draft preview uses your normal
 HA entity bindings. The header retains the clock, emergency display and
 observance controls.
 
-Available widgets include candle lighting/Havdalah, calendar, an arbitrary
-entity state or selected attribute, a notice, schedule text, plan status,
-and a read-only HA camera/image entity picture. Use a sensor or attribute
-containing synagogue timetable text or a list for the schedule widget.
-The plan widget maps armed/running/active states to **Automation Active**
-and idle/disarmed/inactive states to **Not Activated**, with a separate
-unavailable status. A dedicated Shabbat Flow source adapter and interactive
-floorplan import remain future work.
+Available widgets include candle lighting/Havdalah, calendar, arbitrary
+entity state or selected attribute, a notice, schedule text, basic plan
+status, read-only HA camera/image picture, Shabbat Flow, synagogue schedule
+and blueprint. The basic plan widget maps armed/running/active states to
+**Automation Active** and idle/disarmed/inactive states to **Not Activated**,
+with a separate unavailable status.
 
 Layouts are saved per profile. Multiple displays can share a profile, and
 explicit YAML can override the profile settings. Reset removes the managed
 layout and reverts to the integration defaults. A manually selected theme
 is remembered locally per profile.
+
+### Language settings
+
+Select English, Hebrew, French, Spanish, Russian or Arabic in the
+integration's Configure options, or choose Auto to follow Home Assistant's
+UI language. Unsupported HA languages fall back to English. Each display
+profile can inherit the integration language or choose its own. Explicit
+card YAML `language: fr` (or another supported language code) takes
+precedence. Hebrew and Arabic use right-to-left layouts while clocks and
+blueprint geometry retain their intended direction. The widget manager,
+alert manager and test-speech labels support the same languages. Custom
+entity names and provider text remain as supplied.
+
+### Optional Shabbat Flow
+
+Install [Shabbat Flow](https://github.com/DovOps/ha-shabbat-flow) separately
+if desired. In Kiosk integration options select **Publish read-only Shabbat
+Flow summary to dashboard users**. This explicit opt-in makes a small
+display summary available to HA users who can read the kiosk sensor.
+Add the **Shabbat Flow** widget to a profile, and set the maximum timeline
+rows (zero hides the timeline).
+
+The widget reports Automation Active for armed/running plans, Not Activated
+for approved but inactive or absent plans, and a distinct unavailable or
+disabled state. It shows the selected period, next pending planned change
+and up to 12 upcoming changes. Conditional changes are identified.
+The adapter uses the existing Flow 0.40.0 read-only presentation functions,
+publishes a bounded `sensor.shabbat_kiosk_flow` summary, and has no planner
+or execution actions. It uses the plan's labels with language fallback,
+and does not determine candle-lighting or launch times.
+
+### Synagogue schedules
+
+Add a **Synagogue schedule** widget and choose a source, viewing horizon
+(1–14 days), and maximum visible rows (1–20).
+
+- **Manual rows**: enter the publication date and one service per line.
+  Use the format below. Times are local 24-hour times; an empty time is
+  an all-day entry. At least one label must be present. Optional translated
+  columns follow the English and Hebrew labels in order FR, ES, RU, AR.
+
+      2026-12-25 | 16:45 | Evening service | ערבית | Office du soir | Servicio nocturno | Вечерняя служба | صلاة المساء
+      2026-12-26 | 08:30 | Morning service | שחרית
+
+- **Home Assistant calendar**: select the intended synagogue calendar (for
+  example, Local Calendar or an installed calendar feed). Events are
+  retrieved periodically via HA's authenticated calendar GET interface using
+  the display user's own read permissions. Titles may use the same
+  language-column order, separated by vertical bars. All-day dates retain
+  their calendar date; timed events use the kiosk time zone.
+- **Entity attribute**: select an entity publishing structured schedule
+  rows and an attribute containing the publication date. Example attribute:
+
+      rows:
+        - date: "2026-12-26"
+          time: "08:30"
+          label_en: Morning service
+          label_he: שחרית
+          label_fr: Office du matin
+        - date: "2026-12-26"
+          time: "17:30"
+          label:
+            en: Evening service
+            he: ערבית
+      published_at: "2026-12-23T12:00:00+02:00"
+
+  The default row attribute is `rows`, and the default publication
+  attribute is `published_at`. Additional `label_es`, `label_ru`,
+  `label_ar` or equivalent keys in the label object are supported.
+
+Manual and entity schedules show the publication date, and flag old or
+missing publication metadata or past schedules. Calendar results show
+their last successful retrieval time and may temporarily retain clearly
+marked stale data if a read fails. Empty or unavailable sources receive
+distinct messages. Names supplied by a provider are displayed using the
+selected language when available, with English/Hebrew fallback.
+
+### Read-only blueprint widgets
+
+Add a **House blueprint** widget in the display manager and choose an HA
+image/camera entity or a local static image. For a static file, place the
+floorplan image you own or have permission to use under HA's
+`www` folder and enter a path such as `/local/example-floorplan.png`.
+The fictional diagram in [examples](examples/fixture-floorplan.png) can
+be used in a test installation.
+
+Add a marker for each entity to display. Set horizontal and vertical
+positions in percentages measured from the left and top of the image
+and choose an icon, state label, both, or an on/off image overlay. The
+overlay mode accepts two local artwork paths and a width percentage.
+The preview shows the coordinates and current state before saving.
+
+The blueprint uses the image's natural aspect ratio and its geometry is
+fixed in both RTL and LTR. All state markers and image overlays are inert
+on the kiosk. The editor can reconstruct layouts using existing
+picture-elements artwork and coordinates; arbitrary interactive Lovelace
+cards and automatic floorplan import are outside this renderer.
 
 ## Configure launch targets
 
@@ -261,7 +359,7 @@ for the managed persistent controller and simulator.
 Run the deterministic source tests:
 
     python3 -m unittest discover -s tests -v
-    node --test tests/kiosk-core.test.mjs
+    node --test tests/*.test.mjs
 
 For an optional browser smoke test install Playwright Core in a local
 development environment with a Chromium/Chrome binary, then run
@@ -269,6 +367,7 @@ CHROME_PATH with that binary:
 
     npm install --no-save --no-package-lock playwright-core
     CHROME_PATH=/path/to/chromium node tests/preview.browser.mjs
+    CHROME_PATH=/path/to/chromium node tests/content.browser.mjs
 
 The browser test binds its fixture server to loopback and checks both themes,
 simulation priority, countdown, RTL, mobile/kiosk/desktop sizes, management
@@ -281,6 +380,16 @@ fictional entity state remain inside the disposable container.
 
     docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_integration.py
     docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_displays.py
+
+For the optional content contract test, use a source checkout of public
+Shabbat Flow and archive the reviewed revision, without any household
+configuration. The test runs actual Flow read-only projection functions
+with fictional in-memory execution rows and a real local calendar in
+the disposable HA instance.
+
+    flow_fixture=$(mktemp -d)
+    git -C /path/to/ha-shabbat-flow archive 3564a284f44634ec3110d2edd48abcf34728d47d custom_components/shabbat_flow | tar -xf - -C "$flow_fixture"
+    docker run --rm --network none --entrypoint python -e FLOW_SOURCE=/flow/custom_components/shabbat_flow -v "$PWD:/repo:ro" -v "$flow_fixture:/flow:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_content.py
 
 Use the pinned Spec Kit v1.5.1 CLI if necessary:
 

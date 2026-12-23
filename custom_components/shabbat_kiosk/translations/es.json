@@ -1,0 +1,161 @@
+{
+  "title": "Pantalla de Shabat",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pantalla de Shabat",
+        "description": "Selecciona entidades HA y preferencias de pantalla. Deja vacías las fuentes opcionales para ocultarlas.",
+        "data": {
+          "title": "Título de pantalla",
+          "language": "Idioma",
+          "timezone": "Zona horaria (opcional)",
+          "theme": "Tema predeterminado",
+          "seconds": "Mostrar segundos",
+          "hour12": "Reloj de 12 horas",
+          "countdown_enabled": "Activar cuenta atrás para las velas",
+          "countdown_lead_minutes": "Antelación de la cuenta atrás (minutos)",
+          "countdown_cycle_seconds": "Intervalo de alternancia (segundos)",
+          "countdown_duration_seconds": "Duración de la cuenta atrás (segundos)",
+          "profiles": "Identificadores de perfiles (uno por línea)",
+          "candle_lighting": "Fecha y hora del encendido de velas",
+          "havdalah": "Fecha y hora de Havdalá",
+          "hebrew_date": "Fecha hebrea",
+          "parasha": "Parashá",
+          "holiday": "Festividad",
+          "next_change": "Próximo cambio previsto",
+          "weather": "Tiempo exterior",
+          "issur_melacha": "Isur melajá",
+          "flow_enabled": "Publicar resumen Shabbat Flow de solo lectura para usuarios del panel"
+        }
+      },
+      "alerts": {
+        "title": "Fuente de alertas y simulador",
+        "description": "Oref es opcional. Compartir pantalla y probar audio requiere una fuente local normal y disponible.",
+        "data": {
+          "oref_enabled": "Activar fuente Oref opcional",
+          "home_alert": "Sensor binario de alerta de casa",
+          "all_alert": "Sensor binario de alertas de todas las zonas",
+          "oref_area_entities": "Sensores de estado por zona",
+          "oref_event_entities": "Entidades de eventos por zona",
+          "home_areas": "Zonas de alerta de casa (una por línea, opcional)",
+          "amber_backoff_minutes": "Espera de prealerta ámbar (minutos)",
+          "related_automations": "Automatizaciones relevantes (solo lectura)",
+          "audio_mode": "Audio de prueba opcional",
+          "tts_entity": "Entidad de síntesis de voz",
+          "audio_targets": "Dispositivos de audio permitidos"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "Introduce una zona horaria IANA válida.",
+      "invalid_profiles": "Introduce identificadores con letras, números, guiones o guiones bajos.",
+      "invalid_countdown": "La duración de la cuenta atrás debe ser menor que el intervalo.",
+      "missing_home_source": "Selecciona un sensor de alerta de casa.",
+      "missing_audio_targets": "Selecciona al menos un dispositivo de audio permitido.",
+      "missing_tts": "Selecciona una fuente de síntesis de voz."
+    },
+    "abort": {
+      "already_configured": "Pantalla de Shabat ya está configurada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pantalla de Shabat",
+        "description": "Selecciona entidades HA y preferencias de pantalla. Deja vacías las fuentes opcionales para ocultarlas.",
+        "data": {
+          "title": "Título de pantalla",
+          "language": "Idioma",
+          "timezone": "Zona horaria (opcional)",
+          "theme": "Tema predeterminado",
+          "seconds": "Mostrar segundos",
+          "hour12": "Reloj de 12 horas",
+          "countdown_enabled": "Activar cuenta atrás para las velas",
+          "countdown_lead_minutes": "Antelación de la cuenta atrás (minutos)",
+          "countdown_cycle_seconds": "Intervalo de alternancia (segundos)",
+          "countdown_duration_seconds": "Duración de la cuenta atrás (segundos)",
+          "profiles": "Identificadores de perfiles (uno por línea)",
+          "candle_lighting": "Fecha y hora del encendido de velas",
+          "havdalah": "Fecha y hora de Havdalá",
+          "hebrew_date": "Fecha hebrea",
+          "parasha": "Parashá",
+          "holiday": "Festividad",
+          "next_change": "Próximo cambio previsto",
+          "weather": "Tiempo exterior",
+          "issur_melacha": "Isur melajá",
+          "flow_enabled": "Publicar resumen Shabbat Flow de solo lectura para usuarios del panel"
+        }
+      },
+      "alerts": {
+        "title": "Fuente de alertas y simulador",
+        "description": "Oref es opcional. Compartir pantalla y probar audio requiere una fuente local normal y disponible.",
+        "data": {
+          "oref_enabled": "Activar fuente Oref opcional",
+          "home_alert": "Sensor binario de alerta de casa",
+          "all_alert": "Sensor binario de alertas de todas las zonas",
+          "oref_area_entities": "Sensores de estado por zona",
+          "oref_event_entities": "Entidades de eventos por zona",
+          "home_areas": "Zonas de alerta de casa (una por línea, opcional)",
+          "amber_backoff_minutes": "Espera de prealerta ámbar (minutos)",
+          "related_automations": "Automatizaciones relevantes (solo lectura)",
+          "audio_mode": "Audio de prueba opcional",
+          "tts_entity": "Entidad de síntesis de voz",
+          "audio_targets": "Dispositivos de audio permitidos"
+        }
+      }
+    },
+    "error": {
+      "invalid_timezone": "Introduce una zona horaria IANA válida.",
+      "invalid_profiles": "Introduce identificadores con letras, números, guiones o guiones bajos.",
+      "invalid_countdown": "La duración de la cuenta atrás debe ser menor que el intervalo.",
+      "missing_home_source": "Selecciona un sensor de alerta de casa.",
+      "missing_audio_targets": "Selecciona al menos un dispositivo de audio permitido.",
+      "missing_tts": "Selecciona una fuente de síntesis de voz."
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Configuración Home Assistant",
+        "en": "English",
+        "he": "עברית",
+        "fr": "Français",
+        "es": "Español",
+        "ru": "Русский",
+        "ar": "العربية"
+      }
+    },
+    "theme": {
+      "options": {
+        "light": "Claro",
+        "dark": "Oscuro"
+      }
+    },
+    "audio_mode": {
+      "options": {
+        "none": "Solo silencio",
+        "tts": "TTS",
+        "alexa_media": "Alexa Media Player"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "settings": {
+        "name": "Ajustes de Pantalla de Shabat"
+      },
+      "oref_home": {
+        "name": "Alerta de casa Pantalla de Shabat"
+      },
+      "simulation": {
+        "name": "Simulación Pantalla de Shabat"
+      },
+      "targets": {
+        "name": "Destinos de pantalla de Shabat"
+      },
+      "flow": {
+        "name": "Resumen Shabbat Flow"
+      }
+    }
+  }
+}

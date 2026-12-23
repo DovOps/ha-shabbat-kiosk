@@ -2,6 +2,8 @@ import {
   timestamp, countdownRemaining, canChangeTheme,
   entityOf, usefulState, formatTime, formatDate, selectPresentation, resolveDisplayConfig, planStatus, safeImageUrl,
 } from "./kiosk-core.mjs";
+import {selectedLanguage, rtl, localizedWords, weatherText} from "./localization.mjs";
+import {isContentWidget, createContentWidget, renderContentWidget} from "./content-widgets.mjs";
 import "./shabbat-kiosk-admin.js";
 import "./shabbat-kiosk-manager.js";
 
@@ -142,6 +144,26 @@ export class ShabbatKioskDisplay extends HTMLElement {
         .custom-widget small{color:var(--muted);font-size:calc(clamp(12px,1.3vw,19px)*var(--font-scale,1))}
         .custom-widget strong{white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(clamp(16px,2.1vw,32px)*var(--font-scale,1));font-weight:630}
         .custom-widget img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:6px}
+        .optional-content{align-content:start}.content-body{display:grid;gap:8px;min-width:0}
+        .content-meta{font-size:calc(clamp(12px,1.25vw,18px)*var(--font-scale,1));color:var(--muted);overflow-wrap:anywhere}
+        .content-status{font-size:calc(clamp(15px,1.8vw,26px)*var(--font-scale,1));font-weight:650;overflow-wrap:anywhere}
+        [data-content-state="active"] .content-status{color:var(--success)}
+        [data-content-state="inactive"] .content-status{color:var(--neutral)}
+        [data-content-state="stale"] .content-status,[data-content-state="unavailable"] .content-status{color:var(--warning)}
+        .flow-next{font-size:calc(clamp(14px,1.5vw,22px)*var(--font-scale,1));font-weight:600;overflow-wrap:anywhere}
+        .schedule-list{display:grid;gap:6px}
+        .schedule-row{display:grid;grid-template-columns:minmax(105px,.85fr) minmax(0,1.15fr);align-items:baseline;gap:10px;padding:8px 10px;background:var(--tile);border-radius:7px}
+        .schedule-when{font-size:calc(clamp(12px,1.25vw,18px)*var(--font-scale,1));font-variant-numeric:tabular-nums;color:var(--tile-label);overflow-wrap:anywhere}
+        .schedule-title{font-size:calc(clamp(14px,1.5vw,23px)*var(--font-scale,1));font-weight:650;overflow-wrap:anywhere}
+        .blueprint-map{position:relative;overflow:hidden;pointer-events:none;user-select:none;isolation:isolate;border-radius:8px}
+        .blueprint-map .blueprint-art{display:block;width:100%;height:auto;max-height:none;object-fit:fill;border-radius:0}
+        .blueprint-marker{position:absolute;display:grid;justify-items:center;gap:2px;max-width:96%;pointer-events:none}
+        .blueprint-marker .marker-overlay{width:100%;height:auto;max-height:none;object-fit:contain;border-radius:0}
+        .marker-icon{color:var(--neutral);background:var(--surface);border:1px solid currentColor;border-radius:50%;padding:4px;--mdc-icon-size:clamp(16px,2.1vw,32px)}
+        .marker-caption{display:block;background:var(--neutral-bg);color:var(--neutral);border:1px solid var(--line);border-radius:5px;padding:2px 4px;text-align:center;font-size:clamp(9px,1.05vw,15px);line-height:1.15;font-weight:600;overflow-wrap:anywhere}
+        .blueprint-marker[data-tone="on"] .marker-icon,.blueprint-marker[data-tone="on"] .marker-caption{background:var(--success-bg);color:var(--success)}
+        .blueprint-marker[data-tone="unavailable"] .marker-icon,.blueprint-marker[data-tone="unavailable"] .marker-caption{background:var(--warning-bg);color:var(--warning)}
+        @container(max-width:400px){.schedule-row{grid-template-columns:1fr;gap:3px}}
         @media(max-width:650px){.widget-grid>[data-width="half"]{grid-column:1/-1}}
         .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         .tile{background:var(--tile);padding:clamp(12px,1.6vw,24px);border-radius:10px;display:grid;gap:4px;min-width:0}
@@ -250,11 +272,10 @@ export class ShabbatKioskDisplay extends HTMLElement {
   }
 
   get language() {
-    const chosen = this.config.language || this._hass?.language || "en";
-    return String(chosen).toLowerCase().startsWith("he") ? "he" : "en";
+    return selectedLanguage(this.config.language,this._hass?.language);
   }
 
-  get words() { return WORDS[this.language]; }
+  get words() { return localizedWords(WORDS,"display",this.language); }
   get timezone() { return this.config.timezone || this._hass?.config?.time_zone; }
   entity(key) { return entityOf(this._hass, this.config.entities[key]); }
   state(key) { return usefulState(this.entity(key)); }
@@ -270,7 +291,8 @@ export class ShabbatKioskDisplay extends HTMLElement {
   applyTheme() {
     const card = this.shadowRoot.querySelector("ha-card");
     card.dataset.theme = this.theme;
-    card.dir = this.language === "he" ? "rtl" : "ltr";
+    card.dir = rtl(this.language) ? "rtl" : "ltr";
+    card.lang = this.language;
     const words = this.words;
     const enabled = !this.config.preview && canChangeTheme(this.state("issur_melacha"), this.connected);
     const scale=Number(this.config.font_scale);
@@ -309,7 +331,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.el("weatherIcon").setAttribute("icon", condition?.[0] || "mdi:weather-cloudy-question");
     this.el("temperature").textContent = condition && Number.isFinite(temperature)
       ? Math.round(temperature) + (weather.attributes.temperature_unit || "") : "—";
-    this.el("weatherLabel").textContent = condition?.[this.language === "he" ? 2 : 1] || this.words.unavailable;
+    this.el("weatherLabel").textContent = condition ? weatherText(usefulState(weather),this.language,condition[this.language === "he" ? 2 : 1]) : this.words.unavailable;
     this.el("weather").title = weather?.attributes?.attribution || this.words.weather;
   }
 
@@ -397,7 +419,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     }).catch(()=>{});
   }
 
-  renderWidgets() {
+  renderWidgets(now) {
     const widgets=this.config.widgets||[];
     const signature=JSON.stringify(widgets);
     if(this.widgetSignature!==signature){
@@ -413,6 +435,9 @@ export class ShabbatKioskDisplay extends HTMLElement {
           used.add(widget.type);
           builtin.dataset.width=widget.width==="half"?"half":"full";
           nodes.push(builtin);
+        }else if(isContentWidget(widget.type)){
+          const view=createContentWidget(widget);
+          this.widgetNodes.push(view);nodes.push(view.section);
         }else if(["entity","schedule","notice","plan","image"].includes(widget.type)){
           const section=document.createElement("section");
           section.className="custom-widget";
@@ -437,7 +462,12 @@ export class ShabbatKioskDisplay extends HTMLElement {
       this.el = id=>this.shadowRoot.getElementById(id) ||
         Object.values(this.builtinWidgets).map(section=>section.id===id?section:section.querySelector("#"+id)).find(Boolean);
     }
-    for(const {widget,label,value,image} of this.widgetNodes){
+    for(const view of this.widgetNodes){
+      if(view.content){
+        renderContentWidget(this,view,now);
+        continue;
+      }
+      const {widget,label,value,image}=view;
       const entity=entityOf(this._hass,widget.entity);
       label.textContent=widget.label||entity?.attributes?.friendly_name||this.words[widget.type];
       const state=usefulState(entity);
@@ -527,7 +557,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     if (!this.rawConfig || !this.shadowRoot) return;
     this.resolveConfig();
     this.applyTheme();
-    this.renderWidgets();
+    this.renderWidgets(now);
     this.renderCalendar(now);
     this.renderWeather();
     this.renderBadge("home","home_alert","home");

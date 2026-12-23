@@ -1,10 +1,25 @@
 import {DEFAULT_WIDGETS, entityOf} from "./kiosk-core.mjs";
+import {localDate} from "./content-widgets.mjs";
+import {LANGUAGES, selectedLanguage, rtl, localizedWords} from "./localization.mjs";
 
 const LANG = {
   en:{
     title:"Shabbat Kiosk · displays", profile:"Display profile", layout:"Widgets and appearance",
     theme:"Default theme", language:"Language", inherit:"Use integration default", light:"Light", dark:"Dark",
     en:"English", he:"Hebrew", scale:"Font size (%)", weather:"Show outside weather",
+    shabbat_flow:"Shabbat Flow",synagogue:"Synagogue schedule",blueprint:"House blueprint",
+    maxRows:"Maximum visible rows",days:"Days to display",staleDays:"Publication becomes stale after (days)",
+    source:"Data source",manual:"Manual rows",calendarSource:"Home Assistant calendar",entitySource:"Entity attribute",
+    manualRows:"Schedule rows (date | time | English | Hebrew | optional FR | ES | RU | AR)",publishedDate:"Publication date",
+    publishedAttribute:"Publication date attribute",flowHelp:"Enable the Shabbat Flow display summary in the integration options. Choose zero timeline rows to hide the timeline.",
+    manualHelp:"Use YYYY-MM-DD and HH:MM (24-hour time). Leave time blank for all-day entries. One row per line; at least one language is required.",
+    calendarHelp:"Calendar event titles may contain English | Hebrew | optional FR | ES | RU | AR. Calendar retrieval time is shown separately from publication.",
+    entityHelp:"Select a structured list attribute with date, time, label_en and label_he fields, plus a publication date attribute.",
+    local:"Local image file",imageSource:"HA image or camera",imagePath:"Local image path",
+    marker:"State marker",addMarker:"Add marker",positionX:"Horizontal position (%)",positionY:"Vertical position (%)",
+    markerMode:"Marker style",icon:"Icon",labelMode:"State label",both:"Icon and label",stateImage:"On/off image overlay",
+    iconName:"MDI icon (optional)",onImage:"On image path",offImage:"Off image path",imageWidth:"Overlay width (%)",
+    blueprintHelp:"Use a /local/ image path or HA camera/image entity. Set marker coordinates from the left and top of the image; all markers display state without controls.",
     widget:"Widget", width:"Width", full:"Full", half:"Half", label:"Label (optional)", entity:"Entity", attribute:"Attribute (optional)",
     times:"Candle lighting & Havdalah", calendar:"Calendar", notice:"Notice", schedule:"Schedule text",
     plan:"Plan status", image:"Read-only image", text:"Notice text", up:"Move up", down:"Move down",
@@ -36,6 +51,19 @@ const LANG = {
     title:"מסך שבת · תצוגות",profile:"פרופיל תצוגה",layout:"רכיבים ומראה",
     theme:"ערכת נושא",language:"שפה",inherit:"ברירת המחדל של האינטגרציה",light:"בהיר",dark:"כהה",
     en:"אנגלית",he:"עברית",scale:"גודל גופן (%)",weather:"הצגת מזג אוויר בחוץ",
+    shabbat_flow:"Shabbat Flow",synagogue:"זמני תפילה",blueprint:"תוכנית הבית",
+    maxRows:"מספר שורות מרבי",days:"ימים להצגה",staleDays:"התיישנות הפרסום לאחר (ימים)",
+    source:"מקור נתונים",manual:"שורות ידניות",calendarSource:"לוח שנה Home Assistant",entitySource:"מאפיין ישות",
+    manualRows:"שורות (תאריך | שעה | אנגלית | עברית | FR | ES | RU | AR אופציונליים)",publishedDate:"תאריך פרסום",
+    publishedAttribute:"מאפיין תאריך פרסום",flowHelp:"יש להפעיל את תקציר Shabbat Flow בהגדרות האינטגרציה. אפס שורות מסתיר את לוח השינויים.",
+    manualHelp:"השתמש בתאריך YYYY-MM-DD ובשעה HH:MM. השאר שעה ריקה לאירוע כל היום. שורה אחת לכל אירוע, לפחות שפה אחת.",
+    calendarHelp:"כותרת אירוע יכולה להכיל אנגלית | עברית. זמן שליפת לוח השנה מוצג בנפרד מתאריך הפרסום.",
+    entityHelp:"בחר מאפיין רשימה מובנית עם date, time, label_en, label_he ומאפיין של תאריך פרסום.",
+    local:"קובץ תמונה מקומי",imageSource:"ישות תמונה או מצלמה",imagePath:"נתיב תמונה מקומי",
+    marker:"סמן מצב",addMarker:"הוספת סמן",positionX:"מיקום אופקי (%)",positionY:"מיקום אנכי (%)",
+    markerMode:"סגנון סמן",icon:"סמל",labelMode:"תווית מצב",both:"סמל ותווית",stateImage:"תמונת פעיל/כבוי",
+    iconName:"סמל MDI (רשות)",onImage:"נתיב תמונה פעילה",offImage:"נתיב תמונה כבויה",imageWidth:"רוחב שכבה (%)",
+    blueprintHelp:"בחר נתיב /local/ או ישות תמונה/מצלמה. קבע את מיקום הסמנים משמאל ומלמעלה. הסמנים מציגים מצב ללא שליטה.",
     widget:"רכיב",width:"רוחב",full:"מלא",half:"חצי",label:"כותרת (רשות)",entity:"ישות",attribute:"מאפיין (רשות)",
     times:"הדלקת נרות והבדלה",calendar:"לוח שנה",notice:"הודעה",schedule:"טקסט לוח זמנים",
     plan:"מצב התוכנית",image:"תמונה לקריאה בלבד",text:"טקסט ההודעה",up:"העברה מעלה",down:"העברה מטה",
@@ -64,7 +92,7 @@ const LANG = {
     },
   },
 };
-const TYPES=["times","calendar","entity","notice","schedule","plan","image"];
+const TYPES=["times","calendar","entity","notice","schedule","plan","image","shabbat_flow","synagogue","blueprint"];
 const TARGET_TYPES=["browser","script","echo_show","fully_kiosk"];
 const clone=value=>JSON.parse(JSON.stringify(value));
 
@@ -154,20 +182,22 @@ export class ShabbatKioskManager extends HTMLElement {
   getCardSize(){return 14;}
   get settings(){const state=entityOf(this._hass,this.config?.settings_entity||"sensor.shabbat_kiosk_settings");return state?.state==="ready"?state.attributes.display:null;}
   get admin(){return this._hass?.user?.is_admin===true;}
-  get words(){return String(this.config?.language||this.settings?.language||this._hass?.language||"en").startsWith("he")?LANG.he:LANG.en;}
+  get language(){return selectedLanguage(this.config?.language,this.settings?.language,this._hass?.language);}
+  get words(){return localizedWords(LANG,"manager",this.language);}
   get profiles(){return this.settings?.profiles||[];}
   get targets(){return this.settings?.targets||{};}
   refresh(){
     if(!this.el)return;
     const w=this.words;
-    this.shadowRoot.querySelector("ha-card").dir=w===LANG.he?"rtl":"ltr";
+    this.shadowRoot.querySelector("ha-card").dir=rtl(this.language)?"rtl":"ltr";
+    this.shadowRoot.querySelector("ha-card").lang=this.language;
     this.el("title").textContent=w.title;
     this.el("message").textContent=!this.admin?w.admin:!this.settings?w.ready:"";
     this.el("editor").disabled=!this.admin||!this.settings||Boolean(this.busy);
     for(const [id,key] of [["layoutTitle","layout"],["previewTitle","preview"],["targetTitle","targets"]])this.el(id).textContent=w[key];
     if(this.preview)this.preview.hass=this._hass;
     if(!this.settings)return;
-    const signature=JSON.stringify([this.profiles,this.targets,w===LANG.he]);
+    const signature=JSON.stringify([this.profiles,this.targets,this.language]);
     if(this.signature!==signature){
       this.signature=signature;
       if(!this.profiles.includes(this.profileId))this.loadProfile(this.profiles[0]);
@@ -206,7 +236,7 @@ export class ShabbatKioskManager extends HTMLElement {
     const w=this.words,draft=this.draft,update=(key,value)=>{draft[key]=value;this.renderPreview();};
     this.el("appearance").replaceChildren(
       field(w.theme,select(this.choices(["inherit","light","dark"]),draft.theme,value=>update("theme",value))),
-      field(w.language,select(this.choices(["inherit","en","he"]),draft.language,value=>update("language",value))),
+      field(w.language,select(this.choices(["inherit",...LANGUAGES]),draft.language,value=>update("language",value))),
       field(w.scale,input("number",draft.font_scale,value=>update("font_scale",value),{min:75,max:150})),
       field(w.weather,input("checkbox",draft.show_weather,value=>update("show_weather",value))),
     );
@@ -228,12 +258,17 @@ export class ShabbatKioskManager extends HTMLElement {
       const row=node("div",undefined,{class:"widget"});
       const choices=node("div",undefined,{class:"columns"});
       const availableTypes=TYPES.filter(kind=>!["times","calendar"].includes(kind)||kind===widget.type||!list.some(item=>item.type===kind));
-      choices.append(field(w.widget,select(this.choices(availableTypes),widget.type,value=>{widget.type=value;this.renderWidgets();this.renderPreview();})),
+      choices.append(field(w.widget,select(this.choices(availableTypes),widget.type,value=>{list[index]=this.newWidget(value,widget);this.renderWidgets();this.renderPreview();})),
         field(w.width,select(this.choices(["full","half"]),widget.width,value=>{widget.width=value;this.renderPreview();})));
       row.append(choices);
       if(!["times","calendar"].includes(widget.type)){
         row.append(field(w.label,input("text",widget.label||"",value=>{widget.label=value;this.renderPreview();},{maxlength:80})));
         if(widget.type==="notice")row.append(field(w.text,input("textarea",widget.text||"",value=>{widget.text=value;this.renderPreview();},{maxlength:1000})));
+        else if(widget.type==="shabbat_flow"){
+          row.append(field(w.maxRows,input("number",widget.max_rows??5,value=>{widget.max_rows=value;this.renderPreview();},{min:0,max:12})),node("p",w.flowHelp,{class:"muted"}));
+        }
+        else if(widget.type==="synagogue")row.append(this.synagogueFields(widget));
+        else if(widget.type==="blueprint")row.append(this.blueprintFields(widget));
         else {
           row.append(field(w.entity,this.selectEntity(widget.entity,value=>{widget.entity=value;this.renderPreview();},widget.type==="image"?["image","camera"]:null)));
           if(["entity","schedule"].includes(widget.type))row.append(field(w.attribute,input("text",widget.attribute||"",value=>{widget.attribute=value;this.renderPreview();},{maxlength:80})));
@@ -249,6 +284,80 @@ export class ShabbatKioskManager extends HTMLElement {
     });
     this.el("widgets").replaceChildren(...rows);
     const add=this.el("addWidget");if(add)add.disabled=list.length>=24;
+  }
+  newWidget(type,previous){
+    const base={type,width:previous.width||"full",label:previous.label||""};
+    if(type==="synagogue")return {...base,source:"manual",days:7,max_rows:10,stale_days:7,manual_rows:"",
+      published_date:localDate(Date.now(),this.settings?.timezone||this._hass?.config?.time_zone)||""};
+    if(type==="blueprint")return {...base,source:"local",image_path:"",markers:[]};
+    if(type==="shabbat_flow")return {...base,max_rows:5};
+    return base;
+  }
+  synagogueFields(widget){
+    const w=this.words,box=node("div",undefined,{class:"widget"});
+    const update=(key,value)=>{widget[key]=value;this.renderPreview();};
+    const source=widget.source||"manual";
+    box.append(field(w.source,select([["manual",w.manual],["calendar",w.calendarSource],["entity",w.entitySource]],source,value=>{
+      widget.source=value;delete widget.entity;this.renderWidgets();this.renderPreview();
+    })));
+    const common=node("div",undefined,{class:"columns"});
+    common.append(field(w.days,input("number",widget.days??7,value=>update("days",value),{min:1,max:14})),
+      field(w.maxRows,input("number",widget.max_rows??10,value=>update("max_rows",value),{min:1,max:20})));
+    if(source!=="calendar")common.append(field(w.staleDays,input("number",widget.stale_days??7,value=>update("stale_days",value),{min:1,max:90})));
+    box.append(common);
+    if(source==="manual"){
+      box.append(field(w.publishedDate,input("date",widget.published_date,value=>update("published_date",value))),
+        field(w.manualRows,input("textarea",widget.manual_rows,value=>update("manual_rows",value),{maxlength:10000,placeholder:"YYYY-MM-DD | 08:30 | Morning prayer | שחרית"})),
+        node("p",w.manualHelp,{class:"muted"}));
+    }else if(source==="calendar"){
+      box.append(field(w.entity,this.selectEntity(widget.entity,value=>update("entity",value),["calendar"])),node("p",w.calendarHelp,{class:"muted"}));
+    }else{
+      box.append(field(w.entity,this.selectEntity(widget.entity,value=>update("entity",value))),
+        field(w.attribute,input("text",widget.attribute||"rows",value=>update("attribute",value),{maxlength:80})),
+        field(w.publishedAttribute,input("text",widget.published_attribute||"published_at",value=>update("published_attribute",value),{maxlength:80})),
+        node("p",w.entityHelp,{class:"muted"}));
+    }
+    return box;
+  }
+  blueprintFields(widget){
+    const w=this.words,box=node("div",undefined,{class:"widget"});
+    const update=(key,value)=>{widget[key]=value;this.renderPreview();};
+    const source=widget.source||"local";
+    box.append(field(w.source,select([["local",w.local],["entity",w.imageSource]],source,value=>{
+      widget.source=value;delete widget.entity;this.renderWidgets();this.renderPreview();
+    })));
+    if(source==="local")box.append(field(w.imagePath,input("text",widget.image_path,value=>update("image_path",value),{maxlength:512,placeholder:"/local/example-floorplan.png"})));
+    else box.append(field(w.entity,this.selectEntity(widget.entity,value=>update("entity",value),["image","camera"])));
+    box.append(node("p",w.blueprintHelp,{class:"muted"}));
+    widget.markers??=[];
+    for(const [index,marker] of widget.markers.entries()){
+      const item=node("div",undefined,{class:"widget"});
+      const change=(key,value)=>{marker[key]=value;this.renderPreview();};
+      item.append(node("strong",w.marker+" "+(index+1)),
+        field(w.entity,this.selectEntity(marker.entity,value=>change("entity",value))),
+        field(w.label,input("text",marker.label,value=>change("label",value),{maxlength:80})));
+      const coordinates=node("div",undefined,{class:"columns"});
+      coordinates.append(field(w.positionX,input("number",marker.x??50,value=>change("x",value),{min:0,max:100,step:"0.1"})),
+        field(w.positionY,input("number",marker.y??50,value=>change("y",value),{min:0,max:100,step:"0.1"})));
+      item.append(coordinates,field(w.markerMode,select([["both",w.both],["icon",w.icon],["label",w.labelMode],["image",w.stateImage]],marker.mode||"both",value=>{
+        marker.mode=value;this.renderWidgets();this.renderPreview();
+      })));
+      if(marker.mode==="image")item.append(
+        field(w.onImage,input("text",marker.on_image,value=>change("on_image",value),{maxlength:512,placeholder:"/local/example-on.png"})),
+        field(w.offImage,input("text",marker.off_image,value=>change("off_image",value),{maxlength:512,placeholder:"/local/example-off.png"})),
+        field(w.imageWidth,input("number",marker.image_width??15,value=>change("image_width",value),{min:2,max:100,step:"0.1"})));
+      else if(marker.mode!=="label")item.append(field(w.iconName,input("text",marker.icon,value=>change("icon",value),{maxlength:80,placeholder:"mdi:lightbulb"})));
+      item.append(button(w.remove,()=>{widget.markers.splice(index,1);this.renderWidgets();this.renderPreview();}));
+      box.append(item);
+    }
+    const add=button(w.addMarker,()=>{
+      if(widget.markers.length>=40)return;
+      widget.markers.push({entity:"",label:"",x:50,y:50,mode:"both"});
+      this.renderWidgets();this.renderPreview();
+    });
+    add.disabled=widget.markers.length>=40;
+    box.append(add);
+    return box;
   }
   renderPreview(){
     if(!this.settings||!this.draft)return;

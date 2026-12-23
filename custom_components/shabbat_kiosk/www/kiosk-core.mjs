@@ -1,4 +1,5 @@
 /** Pure presentation decisions used by the HA card and offline fixture. */
+import {languageCode, PLAN_STATUS} from "./localization.mjs";
 export const DEFAULT_COUNTDOWN = Object.freeze({
   enabled: true,
   lead_minutes: 120,
@@ -161,9 +162,10 @@ export function resolveDisplayConfig(raw = {}, defaults = {}) {
 }
 
 export function planStatus(state, language="en") {
-  if (["armed","running","active","on"].includes(state)) return language === "he" ? "האוטומציה פעילה" : "Automation Active";
-  if (["idle","inactive","off","not_armed","disarmed","not_activated"].includes(state)) return language === "he" ? "לא הופעלה" : "Not Activated";
-  return language === "he" ? "מצב התוכנית לא זמין" : "Plan unavailable";
+  const labels=PLAN_STATUS[languageCode(language)];
+  if (["armed","running","active","on"].includes(state)) return labels[0];
+  if (["idle","inactive","off","not_armed","disarmed","not_activated"].includes(state)) return labels[1];
+  return labels[2];
 }
 
 /** Restrict image rendering to HA's own origin and never allow an interactive frame. */

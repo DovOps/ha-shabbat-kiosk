@@ -8,7 +8,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .configuration import effective_settings, validate_alerts, validate_display
-from .const import DISPLAY_ENTITIES, DOMAIN
+from .const import DISPLAY_ENTITIES, DOMAIN, LANGUAGES
 
 
 def entity(domain, multiple=False):
@@ -43,7 +43,7 @@ def display_schema(values):
     boolean = selector.BooleanSelector()
     entries = {
         field("title", values): text,
-        field("language", values): select("language", ["auto", "en", "he"]),
+        field("language", values): select("language", ["auto", *LANGUAGES]),
         field("timezone", values): text,
         field("theme", values): select("theme", ["light", "dark"]),
         field("seconds", values): boolean,
@@ -53,6 +53,7 @@ def display_schema(values):
         field("countdown_cycle_seconds", values): number(5, 300),
         field("countdown_duration_seconds", values): number(1, 299),
         field("profiles", values): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+        field("flow_enabled", values): boolean,
     }
     entries.update({
         field(key, values, optional=True): entity(domains)

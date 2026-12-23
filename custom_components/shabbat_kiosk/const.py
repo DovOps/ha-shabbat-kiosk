@@ -5,6 +5,7 @@ STATIC_PATH = "/shabbat_kiosk/static"
 SIMULATION_EVENT = "shabbat_kiosk_simulation"
 DEFAULT_BACKOFF = 20
 DEFAULT_DURATION = 60
+LANGUAGES = ("en", "he", "fr", "es", "ru", "ar")
 DISPLAY_ENTITIES = {
     "candle_lighting": ["sensor", "input_datetime"],
     "havdalah": ["sensor", "input_datetime"],
@@ -27,6 +28,7 @@ DEFAULTS = {
     "countdown_cycle_seconds": 40,
     "countdown_duration_seconds": 8,
     "profiles": "default",
+    "flow_enabled": False,
     "oref_enabled": False,
     "home_areas": "",
     "amber_backoff_minutes": DEFAULT_BACKOFF,

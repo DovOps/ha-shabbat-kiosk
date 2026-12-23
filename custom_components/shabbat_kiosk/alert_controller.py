@@ -18,6 +18,7 @@ from .configuration import display_config, effective_settings, lines
 from .const import DOMAIN, SIMULATION_EVENT
 from .provider import snapshot
 from .launch import DisplayManager
+from .flow import FlowReader
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +32,26 @@ SPEECH = {
         "warning": "זוהי בדיקה בלבד. הדמיית התרעה מקדימה. זוהי בדיקה.",
         "shelter": "זוהי בדיקה בלבד. הדמיית התרעת פיקוד העורף. זוהי בדיקה.",
         "all_clear": "זוהי בדיקה בלבד. הדמיית סיום האירוע. זוהי בדיקה.",
+    },
+    "fr": {
+        "warning": "Ceci est uniquement un test. Préalerte Oref simulée. Ceci est un test.",
+        "shelter": "Ceci est uniquement un test. Alerte de mise à l'abri Oref simulée. Ceci est un test.",
+        "all_clear": "Ceci est uniquement un test. Fin d'alerte Oref simulée. Ceci est un test.",
+    },
+    "es": {
+        "warning": "Esto es solo una prueba. Prealerta Oref simulada. Esto es una prueba.",
+        "shelter": "Esto es solo una prueba. Alerta de refugio Oref simulada. Esto es una prueba.",
+        "all_clear": "Esto es solo una prueba. Fin de alerta Oref simulado. Esto es una prueba.",
+    },
+    "ru": {
+        "warning": "Это только тест. Имитация предупреждения Ореф. Это тест.",
+        "shelter": "Это только тест. Имитация тревоги Ореф. Это тест.",
+        "all_clear": "Это только тест. Имитация отбоя Ореф. Это тест.",
+    },
+    "ar": {
+        "warning": "هذا اختبار فقط. محاكاة إنذار مبكر. هذا اختبار.",
+        "shelter": "هذا اختبار فقط. محاكاة تنبيه الاحتماء. هذا اختبار.",
+        "all_clear": "هذا اختبار فقط. محاكاة انتهاء التنبيه. هذا اختبار.",
     },
 }
 
@@ -74,6 +95,7 @@ class KioskController:
         self.unsubscribers = []
         self.closed = False
         self.displays = DisplayManager(self)
+        self.flow = FlowReader(hass, self.settings["flow_enabled"])
 
     async def async_start(self):
         try:
@@ -105,6 +127,11 @@ class KioskController:
             EVENT_HOMEASSISTANT_STARTED, self._started
         ))
         await self.displays.async_start()
+        if self.settings["flow_enabled"]:
+            self.unsubscribers.append(async_track_time_interval(
+                self.hass, self._refresh_flow, timedelta(seconds=30)
+            ))
+            await self.flow.async_refresh()
         await self.async_reconcile()
 
     async def async_stop(self):
@@ -140,6 +167,14 @@ class KioskController:
 
     async def _started(self, _event):
         await self.async_reconcile()
+        await self._refresh_flow(None)
+
+    async def _refresh_flow(self, _now):
+        if self.closed:
+            return
+        await self.flow.async_refresh()
+        if not self.closed:
+            self.notify()
 
     async def save(self):
         try:
@@ -274,7 +309,7 @@ class KioskController:
         language = self.settings["language"]
         if language == "auto":
             language = self.hass.config.language
-        message = SPEECH["he" if language.startswith("he") else "en"][kind]
+        message = SPEECH.get(language.lower().replace("_", "-").split("-")[0], SPEECH["en"])[kind]
         if mode == "tts":
             engine = self.settings.get("tts_entity")
             engine_state = self.hass.states.get(engine) if engine else None

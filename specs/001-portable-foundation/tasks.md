@@ -40,5 +40,7 @@
   plan and read-only image widgets. See [feature 003](../003-widgets-launch-targets/verification.md).
 - [x] H003 Add target scheduling and visible/fullscreen heartbeat adapters,
   verified in disposable HA. Physical display acceptance remains pending.
-- [ ] H004 Add guided dashboard creation and richer synagogue, blueprint and
-  Shabbat Flow source adapters; complete physical display verification.
+- [x] H004 Add optional Shabbat Flow, synagogue schedule and read-only blueprint
+  widgets and six-language settings. See [feature 004](../004-optional-content-providers/verification.md).
+- [ ] H005 Add guided dashboard creation and floorplan import, complete
+  physical display and installed-provider verification.

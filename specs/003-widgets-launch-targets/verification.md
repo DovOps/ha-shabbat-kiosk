@@ -51,9 +51,9 @@ Firmware-specific fullscreen, persistent login, wake-lock, audible launch
 behavior and complete observance endurance remain device acceptance checks.
 
 The widget editor supports read-only entity and attribute values, schedule
-text, plan state and HA image snapshots. Guided dashboard creation, rich
-synagogue sources, live blueprint visualization and a dedicated Shabbat
-Flow adapter are follow-on work. A versioned HACS release is pending.
+text, plan state and HA image snapshots. Optional content providers were
+subsequently developed in [feature 004](../004-optional-content-providers/spec.md).
+Guided dashboard creation and physical device acceptance remain follow-on work. A versioned HACS release is pending.
 
 No production dashboard, device, automation, or provider was accessed or
 changed during this milestone.

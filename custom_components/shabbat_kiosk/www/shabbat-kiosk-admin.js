@@ -1,4 +1,5 @@
 import {entityOf} from "./kiosk-core.mjs";
+import {selectedLanguage, rtl, localizedWords} from "./localization.mjs";
 
 const LABELS = {
   en:{
@@ -121,10 +122,8 @@ export class ShabbatKioskAdmin extends HTMLElement {
     const entity = entityOf(this._hass,this.config?.settings_entity||"sensor.shabbat_kiosk_settings");
     return entity?.state==="ready" ? entity.attributes : null;
   }
-  get words(){
-    const language=this.config?.language||this.settings?.display?.language||this._hass?.language||"en";
-    return LABELS[String(language).startsWith("he")?"he":"en"];
-  }
+  get language(){return selectedLanguage(this.config?.language,this.settings?.display?.language,this._hass?.language);}
+  get words(){return localizedWords(LABELS,"admin",this.language);}
   get live(){return entityOf(this._hass,this.settings?.live_entity);}
   get simulation(){return entityOf(this._hass,this.settings?.simulation_entity);}
   get admin(){return this._hass?.user?.is_admin===true;}
@@ -148,7 +147,8 @@ export class ShabbatKioskAdmin extends HTMLElement {
     const sim=this.simulation;
     const livePhase=live?.state||"unavailable";
     const simulationPhase=sim?.state||"idle";
-    this.shadowRoot.querySelector("ha-card").dir=words===LABELS.he?"rtl":"ltr";
+    this.shadowRoot.querySelector("ha-card").dir=rtl(this.language)?"rtl":"ltr";
+    this.shadowRoot.querySelector("ha-card").lang=this.language;
     for(const [id,key] of [
       ["title","title"],["settingsLink","settings"],["backoffLabel","backoff"],["save","save"],
       ["hold","hold"],["simTitle","simulator"],["explanation","explanation"],
