@@ -1,0 +1,41 @@
+# Tasks: Portable kiosk foundation
+
+**Input** — [Spec](spec.md), [Plan](plan.md)
+
+## Phase 1 — Foundation
+
+- [x] T001 Initialize official Spec Kit v1.5.1 in existing main checkout.
+- [x] T002 Establish constitution, contributor instructions and sanitized
+  product and ecosystem specifications.
+- [x] T003 Define bounded first feature, plan and acceptance scenarios.
+
+## Phase 2 — Portable logic (FR-002 to FR-005)
+
+- [ ] T004 Port the provider-specific pure Oref record model with generic
+  fixtures and focused clearance/latch tests.
+- [ ] T005 Implement clock/countdown, theme gate, and simulated/live
+  presentation priority with deterministic Node tests.
+
+## Phase 3 — Rendering and preview (FR-002, FR-003, FR-005, FR-006)
+
+- [ ] T006 Implement a reusable, configurable read-only kiosk card.
+- [ ] T007 Create a fictional local preview with simulation controls for
+  normal, warning, shelter, all-clear and stop.
+
+## Phase 4 — Verification
+
+- [ ] T008 Run tests and inspect responsive fixture rendering in both themes.
+- [ ] T009 Document actual verification and outstanding integration tasks.
+- [ ] T010 Inspect staged source/specs for private content and verify
+  signed-off commits.
+
+## Future feature handoffs
+
+- [ ] H001 Register the HA integration/config-entry and resource,
+  add provider availability/restart storage and admin service with confirmed
+  test events, audio target selection and simulation lifetime. Follow
+  SK-11 through SK-17 and isolate real alert entities.
+- [ ] H002 Add guided configurable dashboard/profile/widgets including
+  synagogue, blueprint and Shabbat Flow adapters.
+- [ ] H003 Add target scheduling and visible/fullscreen heartbeat adapters,
+  followed by disposable HA and physical display verification.
