@@ -12,6 +12,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         KioskSensor(manager, "settings", "mdi:tune"),
         KioskSensor(manager, "oref_home", "mdi:shield-alert-outline"),
         KioskSensor(manager, "simulation", "mdi:flask-outline"),
+        KioskSensor(manager, "targets", "mdi:monitor-dashboard"),
     ])
 
 
@@ -42,6 +43,8 @@ class KioskSensor(SensorEntity):
     def native_value(self):
         if self.key == "settings":
             return "ready"
+        if self.key == "targets":
+            return len(self.manager.displays.health())
         if self.key == "oref_home":
             return self.manager.live["phase"]
         return self.manager.simulation["kind"] if self.manager.simulation else "idle"
@@ -50,6 +53,8 @@ class KioskSensor(SensorEntity):
     def extra_state_attributes(self):
         if self.key == "settings":
             return self.manager.settings_attributes()
+        if self.key == "targets":
+            return {"targets": self.manager.displays.health()}
         if self.key == "oref_home":
             return {key: value for key, value in self.manager.live.items() if key != "phase"}
         sim = self.manager.simulation

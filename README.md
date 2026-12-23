@@ -8,17 +8,21 @@ to guide the portable extension.
 
 The development integration provides an HA configuration/options flow,
 a reusable clock and status display, persistent local Oref alert state,
-and administrator-controlled simulation. Named display profiles can be
-targeted by shared visual simulations. Configurable widget layouts,
-launch targets, and the Shabbat Flow adapter are planned follow-on work.
+administrator-controlled simulation, configurable widget layouts and named
+display launch targets. The display manager supports browser, Echo Show,
+generic HA script and Fully Kiosk Browser targets, with an opt-in
+observance schedule and independent target health. A dedicated Shabbat Flow
+adapter, richer source widgets and physical display acceptance are follow-on
+work.
 
 - [Product specification](docs/product-spec.md)
 - [Community ecosystem research](docs/ecosystem.md)
 - [Portable foundation](specs/001-portable-foundation/spec.md)
-- [Current milestone specification](specs/002-ha-integration-simulator/spec.md)
-- [Implementation plan](specs/002-ha-integration-simulator/plan.md)
-- [Task status](specs/002-ha-integration-simulator/tasks.md)
-- [Verification record](specs/002-ha-integration-simulator/verification.md)
+- [HA integration and Oref simulator](specs/002-ha-integration-simulator/spec.md)
+- [Current milestone specification](specs/003-widgets-launch-targets/spec.md)
+- [Implementation plan](specs/003-widgets-launch-targets/plan.md)
+- [Task status](specs/003-widgets-launch-targets/tasks.md)
+- [Verification record](specs/003-widgets-launch-targets/verification.md)
 
 ## Install a development build
 
@@ -57,6 +61,124 @@ Open the integration's Configure action to change preferences and sources.
 The display reads `sensor.shabbat_kiosk_settings` automatically. If renamed,
 provide its current entity ID using `settings_entity` in each card's YAML.
 Explicit card options override integration defaults.
+
+## Configure display profiles and widgets
+
+Add the display manager to an administrator dashboard using the same module
+resource:
+
+```yaml
+type: custom:shabbat-kiosk-manager
+```
+
+Choose a profile created in the integration options. Adjust font size,
+theme, language and outside-weather visibility. Add, remove, reorder or
+resize the body widgets in the editor. The draft preview uses your normal
+HA entity bindings. The header retains the clock, emergency display and
+observance controls.
+
+Available widgets include candle lighting/Havdalah, calendar, an arbitrary
+entity state or selected attribute, a notice, schedule text, plan status,
+and a read-only HA camera/image entity picture. Use a sensor or attribute
+containing synagogue timetable text or a list for the schedule widget.
+The plan widget maps armed/running/active states to **Automation Active**
+and idle/disarmed/inactive states to **Not Activated**, with a separate
+unavailable status. A dedicated Shabbat Flow source adapter and interactive
+floorplan import remain future work.
+
+Layouts are saved per profile. Multiple displays can share a profile, and
+explicit YAML can override the profile settings. Reset removes the managed
+layout and reverts to the integration defaults. A manually selected theme
+is remembered locally per profile.
+
+## Configure launch targets
+
+In the display manager, select New target. Enter a stable ID such as
+`example_echo`, a display name, a profile, the HA dashboard URL, and
+a launch method. Use a URL your target browser can open with its HA login.
+Do not include credentials or access tokens in a dashboard URL.
+
+| Method | Setup |
+| --- | --- |
+| Browser | Open the configured dashboard URL on the device. |
+| Home Assistant script | Select a script that opens the chosen dashboard on the device. |
+| Amazon Echo Show | Select a script that invokes an installed Alexa skill, routine or other compatible Silk launch mechanism. |
+| Fully Kiosk Browser | Select the HA device ID for the Fully Kiosk integration and enter an absolute HTTP(S) dashboard URL. |
+
+Create the target's dashboard view as a panel with the YAML shown by the
+manager. For example:
+
+```yaml
+type: custom:shabbat-kiosk-display
+profile: default
+target: example_echo
+```
+
+The same target ID should be assigned to a single browser/display. Other
+devices may use the same profile with different target IDs. The display
+reports visibility, fullscreen, screen wake-lock and last seen to
+`sensor.shabbat_kiosk_targets` approximately every 30 seconds. Health expires
+after 90 seconds. A successful dispatch records action acceptance; browser
+visibility is reported separately. The activation button requests fullscreen
+and screen wake-lock when the browser supports them, before observance.
+Fullscreen and wake-lock depend on browser capabilities and secure context.
+
+### Amazon Echo Show
+
+One possible setup is the [Echo Show dashboard viewer skill](https://github.com/aldadic/home-assistant-on-echo-show),
+which opens configured dashboard views in Silk, together with
+[Alexa Media Player](https://github.com/alandtse/alexa_media_player).
+Install and configure those independently if using that route. Create a
+dashboard view corresponding to the skill's page number and sign into
+Home Assistant on Silk. Create a device-specific HA script such as this
+fictional example (HA script editor YAML):
+
+```yaml
+alias: Example Echo Show kiosk launch
+mode: single
+sequence:
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.example_echo_show
+    data:
+      media_content_type: custom
+      media_content_id: "tell dashboard viewer to open page 1"
+```
+
+Select the resulting script in the Echo Show target. Alternatively select
+your existing routine-launch or skill-launch script. The launch and optional
+restore scripts receive `kiosk_url`, `kiosk_profile` and `kiosk_target` as HA
+script variables. The configured skill/routine must open the same view;
+the kiosk does not provision Alexa skills or pass credentials. Some custom
+Alexa commands can produce audible responses. Use a separately tested
+launch mechanism suitable for the intended environment.
+
+Use Test launch in the manager and confirm the request, then check whether
+the target reports a visible page. Before observance, use the on-screen
+activation button if supported. Physical device firmware, login persistence,
+fullscreen and wake-lock endurance require separate acceptance testing.
+
+### Scheduled launch and restoration
+
+Schedules default to disabled. For an action-capable target, enable its
+schedule and choose a lead time (0–180 minutes), retry interval (30–900
+seconds) and maximum attempts (1–5). The integration uses the configured
+candle-lighting and **final** Havdalah timestamp entities, with explicit
+offsets. For contiguous observances the selected source must provide the
+end of the final observance. Missing dates prevent a new window from
+starting.
+
+The accepted window, attempts and dispatch status persist across reload
+and restart. After loading, the scheduler allows 45 seconds for connected
+pages to report again. Fresh visible reports suppress retries. If a successful
+scheduled launch occurred, an optional selected restore script can run
+once after the stored end, within six hours of that end. A failed target
+does not stop the other targets. Removing/turning off a target schedule
+ends its future automatic actions. Use one schedule owner per display.
+
+The integration exposes administrator-confirmed `save_layout`,
+`save_target` and `target_action` actions and an authenticated,
+target/profile-scoped `heartbeat` action for connected displays.
 
 ## Oref management and simulation
 
@@ -99,7 +221,7 @@ The example uses a simulated clock and entirely fictional HA state objects.
 
 ## Manual Lovelace card evaluation
 
-In a disposable HA instance, copy all three files from
+In a disposable HA instance, copy all files from
 custom_components/shabbat_kiosk/www/ into a new www/shabbat-kiosk directory.
 Add /local/shabbat-kiosk/shabbat-kiosk-card.js as a JavaScript module
 resource, then use a panel view with a custom card. Bind actual timestamp
@@ -130,7 +252,7 @@ entities:
 The entity bindings are optional. Use timestamp sensors with full ISO
 timestamps including an offset. The clock defaults to HA's time zone and
 the language defaults to HA's configured language. An absent observance
-entity keeps theme changes locked. Optional alert presentation entity
+entity keeps theme and fullscreen activation locked. Optional alert presentation entity
 bindings are described in the feature specification. Set up the integration
 for the managed persistent controller and simulator.
 
@@ -150,13 +272,15 @@ CHROME_PATH with that binary:
 
 The browser test binds its fixture server to loopback and checks both themes,
 simulation priority, countdown, RTL, mobile/kiosk/desktop sizes, management
-confirmations, audio opt-in and administrator restrictions.
+confirmations, audio opt-in, widget editing, profile targeting, fullscreen
+and wake-lock reporting, and administrator restrictions.
 
 Run the real HA Core integration test from the repository root after
 pulling the test image. The temporary configuration directory and all
 fictional entity state remain inside the disposable container.
 
     docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_integration.py
+    docker run --rm --network none --entrypoint python -v "$PWD:/repo:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 /repo/tests/ha_displays.py
 
 Use the pinned Spec Kit v1.5.1 CLI if necessary:
 

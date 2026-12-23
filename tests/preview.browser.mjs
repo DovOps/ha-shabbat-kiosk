@@ -140,6 +140,112 @@ try {
   assert(await button("warning").isDisabled());
   assert.equal(await manager.locator("ha-card").getAttribute("dir"),"rtl");
   await manager.evaluate(el=>el.remove());
+  await page.evaluate(()=>{
+    const entity=(state,attributes={})=>({state,attributes});
+    const settings={
+      profiles:["default","spare"],language:"en",theme:"light",
+      entities:{weather:"weather.example",issur_melacha:"binary_sensor.example_issur",alert_phase:"sensor.example_live",hebrew_date:"sensor.example_date"},
+      layouts:{spare:{theme:"dark",language:"en",font_scale:120,show_weather:false,
+        widgets:[{type:"notice",label:"Welcome",text:"Shabbat shalom",width:"half"},{type:"plan",entity:"sensor.example_plan",width:"half"}]}},
+      targets:{echo:{label:"Example Echo",profile:"spare",type:"echo_show",url:"/dashboard-example/1",launch_script:"script.example_launch",scheduled:false}},
+      target_health_entity:"sensor.example_health",
+    };
+    const displayManager=document.createElement("shabbat-kiosk-manager");
+    displayManager.setConfig({});
+    window.displayCalls=[];
+    const hass={
+      user:{is_admin:true},language:"en",connected:true,
+      states:{"sensor.shabbat_kiosk_settings":entity("ready",{display:settings}),
+        "sensor.example_health":entity("1",{targets:{echo:{online:false}}}),
+        "binary_sensor.example_issur":entity("off"),"sensor.example_live":entity("normal",{source_available:true}),
+        "sensor.example_plan":entity("armed"),"sensor.example_date":entity("Example Hebrew Date"),
+        "script.example_launch":entity("off",{friendly_name:"Example launch"}),"weather.example":entity("sunny",{temperature:20,temperature_unit:"°C"})},
+      callService:async(domain,service,data)=>{
+        window.displayCalls.push({domain,service,data});
+        if(service==="save_layout"){
+          if(data.layout)settings.layouts[data.profile]=data.layout;
+          else delete settings.layouts[data.profile];
+          displayManager.hass=hass;
+        }
+        if(service==="save_target"){
+          if(data.target)settings.targets[data.target_id]=data.target;
+          else delete settings.targets[data.target_id];
+          displayManager.hass=hass;
+        }
+      },
+    };
+    window.displayHass=hass;
+    displayManager.hass=hass;
+    document.body.append(displayManager);
+    window.displayManager=displayManager;
+    const target=document.createElement("shabbat-kiosk-display");
+    target.setConfig({target:"echo"});
+    target.hass=hass;
+    document.body.append(target);
+    target.id="managedTarget";
+    window.targetDisplay=target;
+    let fullscreen=null;
+    Object.defineProperty(document,"fullscreenElement",{configurable:true,get:()=>fullscreen});
+    HTMLElement.prototype.requestFullscreen=async function(){fullscreen=this;document.dispatchEvent(new Event("fullscreenchange"));};
+    document.exitFullscreen=async()=>{fullscreen=null;document.dispatchEvent(new Event("fullscreenchange"));};
+    const lock=new EventTarget();
+    lock.released=false;
+    lock.release=async()=>{lock.released=true;lock.dispatchEvent(new Event("release"));};
+    Object.defineProperty(navigator,"wakeLock",{configurable:true,value:{request:async()=>{lock.released=false;return lock;}}});
+  });
+  const displayManager=page.locator("shabbat-kiosk-manager");
+  const target=page.locator("#managedTarget");
+  await displayManager.locator("#profile select").selectOption("spare");
+  const preview=displayManager.locator("shabbat-kiosk-display");
+  assert.equal(await preview.locator("ha-card").getAttribute("data-theme"),"dark");
+  assert(await preview.locator('[data-widget="notice"]').isVisible());
+  assert.equal(await target.locator('[data-widget="plan"] strong').textContent(),"Automation Active");
+  assert(!(await target.locator("#weather").isVisible()));
+  assert.equal(await target.locator('[data-widget="notice"]').getAttribute("data-width"),"half");
+  await displayManager.getByRole("button",{name:"Move down",exact:true}).first().click();
+  const reordered=await preview.locator("#widgetGrid > section").evaluateAll(nodes=>nodes.map(node=>node.dataset.widget));
+  assert.deepEqual(reordered,["plan","notice"]);
+  await displayManager.getByRole("button",{name:"Add widget",exact:true}).click();
+  await displayManager.getByLabel("Notice text").last().fill("Example notice");
+  assert.equal(await preview.locator('[data-widget="notice"] strong').last().textContent(),"Example notice");
+  page.once("dialog",dialog=>dialog.accept());
+  await displayManager.getByRole("button",{name:"Save layout",exact:true}).click();
+  await page.waitForTimeout(100);
+  assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="save_layout"&&call.data.profile==="spare"&&call.data.layout.widgets.length===3));
+  await displayManager.locator("#targetSelector select").selectOption("echo");
+  assert(await displayManager.getByRole("link",{name:"Open configured URL"}).isVisible());
+  page.once("dialog",dialog=>dialog.dismiss());
+  await displayManager.getByRole("button",{name:"Test launch",exact:true}).click();
+  assert(!(await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="target_action"));
+  page.once("dialog",dialog=>dialog.accept());
+  await displayManager.getByRole("button",{name:"Test launch",exact:true}).click();
+  assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="target_action"&&call.data.target_id==="echo"));
+  await displayManager.locator("#targetSelector select").selectOption("");
+  await displayManager.getByLabel("Target ID",{exact:true}).fill("tablet");
+  await displayManager.getByLabel("Display name",{exact:true}).fill("Example tablet");
+  await displayManager.getByLabel("Launch method",{exact:true}).selectOption("fully_kiosk");
+  await displayManager.getByLabel("Dashboard URL",{exact:true}).fill("https://example.invalid/dashboard-example/2");
+  await displayManager.getByLabel("Fully Kiosk device ID",{exact:true}).fill("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  await displayManager.getByLabel("Schedule before candle lighting",{exact:true}).check();
+  page.once("dialog",dialog=>dialog.accept());
+  await displayManager.getByRole("button",{name:"Save target",exact:true}).click();
+  assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="save_target"&&call.data.target.type==="fully_kiosk"&&call.data.target.scheduled));
+  await target.locator("#activateDisplay").click();
+  assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="heartbeat"&&call.data.fullscreen&&call.data.wake_lock));
+  await page.evaluate(()=>{
+    window.displayHass.states["binary_sensor.example_issur"].state="on";
+    window.targetDisplay.hass=window.displayHass;
+    window.displayHass.states["sensor.example_live"]={state:"shelter",attributes:{source_available:true}};
+    window.targetDisplay.hass=window.displayHass;
+    window.displayManager.setConfig({language:"he"});
+  });
+  assert(await target.locator("#activateDisplay").isDisabled());
+  assert(await target.locator("#themeToggle").isDisabled());
+  assert.equal(await target.locator("#header").getAttribute("data-phase"),"shelter");
+  assert.equal(await displayManager.locator("ha-card").first().getAttribute("dir"),"rtl");
+  await page.setViewportSize({width:390,height:844});
+  assert(await displayManager.getByRole("button",{name:"שמירת פריסה"}).isVisible());
+  await page.evaluate(()=>{window.targetDisplay.remove();window.displayManager.remove();});
   assert.deepEqual(errors,[]);
   if(process.env.PREVIEW_SCREENSHOT_DIR){
     await mkdir(process.env.PREVIEW_SCREENSHOT_DIR,{recursive:true});
@@ -150,7 +256,7 @@ try {
     await page.getByRole("button",{name:"Shelter alert",exact:true}).click();
     await page.screenshot({path:resolve(process.env.PREVIEW_SCREENSHOT_DIR,"foundation-dark-shelter.png")});
   }
-  console.log("Browser fixture verified: 45-minute countdown, all visual simulation states, live priority, theme gate, Hebrew RTL, both themes at desktop, kiosk and mobile widths.");
+  console.log("Browser fixture verified: countdown, all visual simulation states, live priority, themes, RTL, widget editor, target management, activation and heartbeats.");
 }finally{
   await browser.close();
   await new Promise(resolve=>server.close(resolve));

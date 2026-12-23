@@ -15,6 +15,6 @@
 
 ## Follow-on milestones
 
-- Guided dashboard/layout management and fully configurable widget catalog.
+- Managed profile layouts and target lifecycle delivered in [feature 003](../003-widgets-launch-targets/spec.md). Guided dashboard creation remains planned.
 - Synagogue/floorplan/Shabbat Flow source adapters.
-- Physical display target adapters, scheduling, health/activation and controlled end-to-end test deployment.
+- Physical target acceptance and controlled end-to-end test deployment.

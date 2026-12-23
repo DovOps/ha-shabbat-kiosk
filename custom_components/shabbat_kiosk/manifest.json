@@ -1,7 +1,7 @@
 {
   "domain": "shabbat_kiosk",
   "name": "Shabbat Kiosk",
-  "version": "0.2.0-dev.1",
+  "version": "0.3.0-dev.1",
   "codeowners": ["@DovOps"],
   "config_flow": true,
   "dependencies": ["http", "frontend"],

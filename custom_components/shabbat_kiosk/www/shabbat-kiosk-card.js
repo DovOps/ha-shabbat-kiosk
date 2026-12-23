@@ -1,8 +1,9 @@
 import {
   timestamp, countdownRemaining, canChangeTheme,
-  entityOf, usefulState, formatTime, formatDate, selectPresentation, resolveDisplayConfig,
+  entityOf, usefulState, formatTime, formatDate, selectPresentation, resolveDisplayConfig, planStatus, safeImageUrl,
 } from "./kiosk-core.mjs";
 import "./shabbat-kiosk-admin.js";
+import "./shabbat-kiosk-manager.js";
 
 const WORDS = {
   en: {
@@ -19,6 +20,8 @@ const WORDS = {
     unknownDetail: "Alert information cannot be verified", clearDetail: "Simulated clearance",
     simulation: "SIMULATION · NOT LIVE", dateLabel: "Hebrew date", parasha: "Parasha",
     holiday: "Observance", nextChange: "Next planned change",
+    activate:"Activate fullscreen and keep-awake", deactivate:"Deactivate fullscreen and keep-awake",
+    entity:"Status", notice:"Notice", schedule:"Schedule", plan:"Plan status", image:"Image",
   },
   he: {
     title: "מסך שבת", home: "התרעות פיקוד העורף בבית", all: "התרעות בכל האזורים",
@@ -34,6 +37,8 @@ const WORDS = {
     unknownDetail: "אין אפשרות לאמת את המידע", clearDetail: "הדמיית סיום האירוע",
     simulation: "הדמיה בלבד · לא התרעה אמיתית", dateLabel: "תאריך עברי", parasha: "פרשה",
     holiday: "חג או מועד", nextChange: "השינוי המתוכנן הבא",
+    activate:"הפעלת מסך מלא ושמירה על המסך", deactivate:"ביטול מסך מלא ושמירה על המסך",
+    entity:"מצב", notice:"הודעה", schedule:"לוח זמנים", plan:"מצב התוכנית", image:"תמונה",
   },
 };
 
@@ -59,6 +64,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("Configure the Shabbat Kiosk display.");
     this.rawConfig = config;
+    this.lastHeartbeat = 0;
     this.settingsDefaults = {};
     this.resolveConfig();
     if (!this.shadowRoot) this.build();
@@ -84,7 +90,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
       this.defaultTheme = preferred;
       this.theme = preferred;
       try {
-        const saved = localStorage.getItem(key);
+        const saved = this.config.preview ? null : localStorage.getItem(key);
         if (saved === "dark" || saved === "light") this.theme = saved;
       } catch {}
     }
@@ -94,7 +100,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.attachShadow({mode:"open"});
     this.shadowRoot.innerHTML = `
       <style>
-        :host{display:block;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif}
+        :host{display:block;container-type:inline-size;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif}
         ha-card{
           --page:#f6f8f5;--surface:white;--ink:#233a49;--muted:#52666e;--line:#dae4e4;
           --tile:#e4ebe3;--tile-label:#506454;--ink-blue:#206294;--warning:#875715;
@@ -103,6 +109,8 @@ export class ShabbatKioskDisplay extends HTMLElement {
           color:var(--ink);background:var(--page);border:0;border-radius:0;
           padding:clamp(12px,1.6vw,28px);box-sizing:border-box;display:grid;gap:clamp(12px,1.4vw,22px)
         }
+        :host(:fullscreen){overflow:auto;background:var(--primary-background-color,#f6f8f5)}
+        :host(:fullscreen) ha-card{min-height:100vh;align-content:start}
         ha-card[data-theme="dark"]{
           color-scheme:dark;--page:#131a20;--surface:#1e2831;--ink:#f0f4f4;--muted:#b4c4cc;--line:#394952;
           --tile:#253a35;--tile-label:#b5cbc0;--ink-blue:#98c9ff;--warning:#ffd28b;
@@ -111,27 +119,35 @@ export class ShabbatKioskDisplay extends HTMLElement {
         }
         h1,p{margin:0}header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:clamp(10px,1.5vw,22px);border-bottom:1px solid var(--line);padding-bottom:12px}
         .header-left{min-width:0}.heading{display:flex;align-items:center;gap:10px}.heading ha-icon{--mdc-icon-size:clamp(28px,3vw,50px);color:var(--ink-blue)}
-        h1{font-size:clamp(22px,2.7vw,47px);font-weight:680;line-height:1.12;letter-spacing:-.035em}
+        h1{font-size:calc(clamp(22px,2.7vw,47px)*var(--font-scale,1));font-weight:680;line-height:1.12;letter-spacing:-.035em}
         .date{font-size:clamp(12px,1.3vw,21px);color:var(--muted);margin-top:5px}
         .badges{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
         .badge{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 9px;background:var(--neutral-bg);color:var(--neutral);white-space:nowrap;font-size:clamp(11px,1.15vw,17px);line-height:1.15}
         .badge ha-icon{--mdc-icon-size:clamp(15px,1.6vw,22px)}.badge small{display:block;font-size:.83em}.badge strong{display:block;margin-top:2px}
         .badge[data-tone="safe"]{background:var(--success-bg);color:var(--success)}.badge[data-tone="alert"]{background:var(--danger-bg);color:var(--danger);border-color:currentColor}
         .badge[data-tone="warning"],.badge[data-tone="unavailable"]{background:var(--warning-bg);color:var(--warning)}
-        .header-right{display:flex;align-items:center;justify-content:flex-end;gap:clamp(8px,1.7vw,28px)}.weather{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--muted)}
-        .weather ha-icon{--mdc-icon-size:clamp(30px,4vw,64px);color:var(--ink-blue)}.weather strong{font-size:clamp(21px,2.8vw,46px);color:var(--ink);display:block;line-height:1.05;font-weight:650}.weather small{font-size:clamp(10px,1.15vw,17px)}
+        .header-right{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:clamp(8px,1.7vw,28px)}.weather{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--muted)}
+        .weather ha-icon{--mdc-icon-size:clamp(30px,4vw,64px);color:var(--ink-blue)}.weather strong{font-size:calc(clamp(21px,2.8vw,46px)*var(--font-scale,1));color:var(--ink);display:block;line-height:1.05;font-weight:650}.weather small{font-size:clamp(10px,1.15vw,17px)}
         .clock-area{position:relative;display:grid;align-items:center;justify-items:center;direction:ltr;min-width:0}
-        .clock{font-size:clamp(38px,6.1vw,110px);line-height:1.06;font-weight:690;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap;grid-area:1/1}
+        .clock{font-size:calc(clamp(38px,6.1vw,110px)*var(--font-scale,1));line-height:1.06;font-weight:690;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap;grid-area:1/1}
         .clock-area[data-countdown] .clock{visibility:hidden}
         .countdown{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;color:var(--warning);white-space:nowrap;gap:3px}
         .countdown small{font-weight:650;font-size:clamp(12px,1.45vw,24px)}.countdown strong{font-size:clamp(25px,4vw,76px);font-variant-numeric:tabular-nums;letter-spacing:-.045em}
         button{height:38px;width:38px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
         button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:2px solid var(--ink-blue);outline-offset:3px}
+        .widget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.4vw,20px)}
+        .widget-grid>*{min-width:0;grid-column:1/-1}
+        .widget-grid>[data-width="half"]{grid-column:auto}
+        .custom-widget{display:grid;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:clamp(12px,1.6vw,24px)}
+        .custom-widget small{color:var(--muted);font-size:calc(clamp(12px,1.3vw,19px)*var(--font-scale,1))}
+        .custom-widget strong{white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(clamp(16px,2.1vw,32px)*var(--font-scale,1));font-weight:630}
+        .custom-widget img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:6px}
+        @media(max-width:650px){.widget-grid>[data-width="half"]{grid-column:1/-1}}
         .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         .tile{background:var(--tile);padding:clamp(12px,1.6vw,24px);border-radius:10px;display:grid;gap:4px;min-width:0}
-        .tile small{font-size:clamp(12px,1.3vw,19px);color:var(--tile-label)}.tile strong{font-size:clamp(24px,3.8vw,54px);font-weight:680;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+        .tile small{font-size:clamp(12px,1.3vw,19px);color:var(--tile-label)}.tile strong{font-size:calc(clamp(24px,3.8vw,54px)*var(--font-scale,1));font-weight:680;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
         .calendar{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:clamp(12px,1.6vw,24px);display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px}
-        .calendar span{display:grid;gap:4px;min-width:0}.calendar small{color:var(--muted);font-size:clamp(12px,1.1vw,17px)}.calendar strong{font-size:clamp(16px,1.8vw,28px);overflow-wrap:anywhere}
+        .calendar span{display:grid;gap:4px;min-width:0}.calendar small{color:var(--muted);font-size:clamp(12px,1.1vw,17px)}.calendar strong{font-size:calc(clamp(16px,1.8vw,28px)*var(--font-scale,1));overflow-wrap:anywhere}
         [hidden]{display:none!important}
         header[data-phase]{border:1px solid var(--alert-border);border-radius:12px;background:var(--alert-background);color:var(--alert-ink);--ink:var(--alert-ink);--muted:var(--alert-muted);--ink-blue:var(--alert-ink);--line:var(--alert-border);padding:clamp(10px,1.25vw,22px)}
         header[data-phase="warning"],header[data-phase="unavailable"]{--alert-background:#f4b83f;--alert-border:#d19a27;--alert-ink:#2b1c08;--alert-muted:#57380d;--test-bg:#ffebae;--test-ink:#402a09}
@@ -146,7 +162,20 @@ export class ShabbatKioskDisplay extends HTMLElement {
         .banner-content{display:flex;align-items:center;gap:10px}.banner-content ha-icon{--mdc-icon-size:clamp(25px,3.4vw,52px);flex-shrink:0}.banner strong{display:block;font-size:clamp(20px,2.8vw,42px);line-height:1.12;letter-spacing:-.035em}.banner p{font-size:clamp(12px,1.3vw,21px);color:var(--alert-muted);margin-top:3px;overflow-wrap:anywhere}
         .sim-label{flex-shrink:0;background:var(--test-bg);color:var(--test-ink);border:1px solid currentColor;border-radius:6px;padding:6px 10px;font-weight:750;letter-spacing:.02em;font-size:clamp(10px,1vw,16px)}
         @media(max-width:800px){.header-right{gap:8px}.badge{padding:4px 6px}.weather small{white-space:normal;max-width:75px}button{width:34px;height:34px}}
-        @media(max-width:650px){header{grid-template-columns:minmax(0,1fr)}.header-right{justify-content:space-between}.clock{font-size:clamp(42px,10vw,68px)}.banner{gap:6px}.sim-label{font-size:10px;max-width:85px;white-space:normal;text-align:center}.banner strong{font-size:18px}.tiles{gap:8px}}
+        @media(max-width:650px){header{grid-template-columns:minmax(0,1fr)}.header-right{justify-content:space-between}.clock{font-size:calc(clamp(42px,10vw,68px)*var(--font-scale,1))}.banner{gap:6px}.sim-label{font-size:10px;max-width:85px;white-space:normal;text-align:center}.banner strong{font-size:18px}.tiles{gap:8px}}
+        @supports (width:1cqw){
+          .clock{font-size:calc(clamp(32px,6.1cqw,110px)*var(--font-scale,1))}
+          h1{font-size:calc(clamp(20px,2.7cqw,47px)*var(--font-scale,1))}
+          .weather strong{font-size:calc(clamp(20px,2.8cqw,46px)*var(--font-scale,1))}
+          .tile strong{font-size:calc(clamp(23px,3.8cqw,54px)*var(--font-scale,1))}
+        }
+        @container(max-width:650px){
+          header{grid-template-columns:minmax(0,1fr)}
+          .header-right{justify-content:space-between}
+          .clock{font-size:calc(clamp(34px,9cqw,68px)*var(--font-scale,1))}
+          .widget-grid>[data-width="half"]{grid-column:1/-1}
+          .tiles{gap:8px}.banner strong{font-size:18px}
+        }
       </style>
       <ha-card>
         <header id="header">
@@ -168,9 +197,11 @@ export class ShabbatKioskDisplay extends HTMLElement {
               <div class="clock" id="clock"></div>
               <div id="countdown" class="countdown" hidden><small id="countdownLabel"></small><strong id="countdownValue"></strong></div>
             </div>
+            <button id="activateDisplay" type="button" hidden disabled><ha-icon icon="mdi:fullscreen"></ha-icon></button>
             <button id="themeToggle" type="button" disabled><ha-icon id="themeIcon" icon="mdi:lock-outline"></ha-icon></button>
           </div>
         </header>
+        <div class="widget-grid" id="widgetGrid">
         <div class="tiles" id="times">
           <div class="tile"><small id="candlesLabel"></small><strong id="candlesValue" dir="ltr"></strong></div>
           <div class="tile"><small id="endLabel"></small><strong id="endValue" dir="ltr"></strong></div>
@@ -181,9 +212,12 @@ export class ShabbatKioskDisplay extends HTMLElement {
           <span id="holidayRow" hidden><small id="holidayLabel"></small><strong id="holidayValue" dir="auto"></strong></span>
           <span id="nextChangeRow" hidden><small id="nextChangeLabel"></small><strong id="nextChangeValue" dir="auto"></strong></span>
         </div>
+        </div>
       </ha-card>`;
     this.el = id => this.shadowRoot.getElementById(id);
     this.el("themeToggle").addEventListener("click", () => this.toggleTheme());
+    this.el("activateDisplay").addEventListener("click", () => this.activateDisplay());
+    this.builtinWidgets = {times:this.el("times"),calendar:this.el("calendar")};
   }
 
   getCardSize() { return 6; }
@@ -196,11 +230,23 @@ export class ShabbatKioskDisplay extends HTMLElement {
   connectedCallback() {
     this.update();
     if (!this.timer) this.timer = setInterval(() => this.tick(), 1000);
+    this.onVisibility = () => {
+      if (this.activated && document.visibilityState === "visible") this.acquireWakeLock();
+      this.sendHeartbeat(true);
+    };
+    this.onFullscreen = () => this.sendHeartbeat(true);
+    document.addEventListener("visibilitychange", this.onVisibility);
+    document.addEventListener("fullscreenchange", this.onFullscreen);
   }
 
   disconnectedCallback() {
     clearInterval(this.timer);
     this.timer = null;
+    document.removeEventListener("visibilitychange",this.onVisibility);
+    document.removeEventListener("fullscreenchange",this.onFullscreen);
+    this.activated = false;
+    this.wakeLock?.release().catch(()=>{});
+    this.sendHeartbeat(true,false);
   }
 
   get language() {
@@ -215,7 +261,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
   get connected() { return Boolean(this._hass && this._hass.connected !== false && this._hass.connection?.connected !== false); }
 
   toggleTheme() {
-    if (!canChangeTheme(this.state("issur_melacha"), this.connected)) return;
+    if (this.config.preview || !canChangeTheme(this.state("issur_melacha"), this.connected)) return;
     this.theme = this.theme === "light" ? "dark" : "light";
     try { localStorage.setItem(this.themeKey, this.theme); } catch {}
     this.update();
@@ -226,7 +272,14 @@ export class ShabbatKioskDisplay extends HTMLElement {
     card.dataset.theme = this.theme;
     card.dir = this.language === "he" ? "rtl" : "ltr";
     const words = this.words;
-    const enabled = canChangeTheme(this.state("issur_melacha"), this.connected);
+    const enabled = !this.config.preview && canChangeTheme(this.state("issur_melacha"), this.connected);
+    const scale=Number(this.config.font_scale);
+    card.style.setProperty("--font-scale", Number.isFinite(scale) ? Math.max(.75,Math.min(1.5,scale/100)) : 1);
+    const activation=this.el("activateDisplay");
+    activation.hidden=!this.targetConfig;
+    activation.disabled=!enabled;
+    activation.title=activation.disabled?words.locked:this.activated||this.fullscreen?words.deactivate:words.activate;
+    activation.setAttribute("aria-label",activation.title);
     const label = enabled ? (this.theme === "light" ? words.dark : words.light) : words.locked;
     const button = this.el("themeToggle");
     button.disabled = !enabled;
@@ -250,7 +303,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
 
   renderWeather() {
     const weather = this.entity("weather");
-    this.el("weather").hidden = !this.config.entities.weather;
+    this.el("weather").hidden = !this.config.entities.weather || this.config.show_weather === false;
     const condition = WEATHER[usefulState(weather)];
     const temperature = weather?.attributes?.temperature;
     this.el("weatherIcon").setAttribute("icon", condition?.[0] || "mdi:weather-cloudy-question");
@@ -284,6 +337,129 @@ export class ShabbatKioskDisplay extends HTMLElement {
       this.el(prefix+"Value").textContent = this.state(key) || words.unavailable;
     }
     this.el("calendar").hidden = count === 0;
+  }
+
+  get targetConfig() {
+    if (this.config?.preview) return null;
+    const target = this.config?.targets?.[this.rawConfig?.target];
+    return target?.profile === this.config?.profile ? target : null;
+  }
+
+  get fullscreen() {
+    for(let element=this;element;){
+      const root=element.getRootNode();
+      const fullscreen=root.fullscreenElement;
+      if(fullscreen&&(fullscreen===element||fullscreen.contains(element)))return true;
+      element=root.host;
+    }
+    return false;
+  }
+
+  async activateDisplay() {
+    if (!this.targetConfig || !canChangeTheme(this.state("issur_melacha"),this.connected)) return;
+    if (this.activated || this.fullscreen) {
+      this.activated=false;
+      await this.wakeLock?.release().catch(()=>{});
+      if(this.fullscreen)try { await document.exitFullscreen(); } catch {}
+    } else {
+      this.activated=true;
+      try { await this.requestFullscreen?.(); } catch {}
+      await this.acquireWakeLock();
+    }
+    this.sendHeartbeat(true);
+    this.update();
+  }
+
+  async acquireWakeLock() {
+    if (!this.activated || this.wakeLock && !this.wakeLock.released || this.requestingWakeLock) return;
+    this.requestingWakeLock=true;
+    this.lastWakeAttempt=Date.now();
+    try {
+      const lock=await navigator.wakeLock?.request("screen");
+      if (!this.activated || !this.isConnected) { await lock?.release(); return; }
+      this.wakeLock=lock;
+      lock?.addEventListener("release",()=>this.sendHeartbeat(true));
+    } catch {} finally { this.requestingWakeLock=false; }
+  }
+
+  get pageVisible() {
+    if(!this.isConnected||document.visibilityState!=="visible")return false;
+    const rect=this.getBoundingClientRect();
+    return rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight;
+  }
+
+  sendHeartbeat(force=false, visible=this.pageVisible) {
+    if (!this.targetConfig || !this.connected || !this._hass?.callService || !force && Date.now()-this.lastHeartbeat < 30000) return;
+    this.lastHeartbeat=Date.now();
+    this._hass.callService("shabbat_kiosk","heartbeat",{
+      target_id:this.rawConfig.target,profile:this.config.profile,visible,
+      fullscreen:visible&&this.fullscreen,wake_lock:visible&&Boolean(this.wakeLock&&!this.wakeLock.released),
+    }).catch(()=>{});
+  }
+
+  renderWidgets() {
+    const widgets=this.config.widgets||[];
+    const signature=JSON.stringify(widgets);
+    if(this.widgetSignature!==signature){
+      this.widgetSignature=signature;
+      this.widgetNodes=[];
+      const nodes=[];
+      const used=new Set();
+      for(const widget of widgets.slice(0,24)){
+        if(!widget||typeof widget!=="object")continue;
+        const builtin=this.builtinWidgets[widget.type];
+        if(builtin){
+          if(used.has(widget.type)) continue;
+          used.add(widget.type);
+          builtin.dataset.width=widget.width==="half"?"half":"full";
+          nodes.push(builtin);
+        }else if(["entity","schedule","notice","plan","image"].includes(widget.type)){
+          const section=document.createElement("section");
+          section.className="custom-widget";
+          section.dataset.width=widget.width==="half"?"half":"full";
+          section.dataset.widget=widget.type;
+          const label=document.createElement("small");
+          const value=document.createElement("strong");
+          value.dir="auto";
+          section.append(label,value);
+          const image=widget.type==="image"?document.createElement("img"):null;
+          if(image){
+            image.alt="";
+            image.addEventListener("error",()=>{image.hidden=true;value.hidden=false;});
+            section.append(image);
+          }
+          this.widgetNodes.push({widget,label,value,image});
+          nodes.push(section);
+        }
+      }
+      this.el("widgetGrid").replaceChildren(...nodes);
+      // Detached built-in sections remain addressable by the existing renderer.
+      this.el = id=>this.shadowRoot.getElementById(id) ||
+        Object.values(this.builtinWidgets).map(section=>section.id===id?section:section.querySelector("#"+id)).find(Boolean);
+    }
+    for(const {widget,label,value,image} of this.widgetNodes){
+      const entity=entityOf(this._hass,widget.entity);
+      label.textContent=widget.label||entity?.attributes?.friendly_name||this.words[widget.type];
+      const state=usefulState(entity);
+      if(widget.type==="image"){
+        const src=state&&safeImageUrl(entity.attributes?.entity_picture,location.href);
+        value.textContent=this.words.unavailable;
+        if(src!==image.dataset.source){
+          image.dataset.source=src||"";
+          if(src){image.src=src;image.hidden=false;value.hidden=true;}
+          else{image.removeAttribute("src");image.hidden=true;value.hidden=false;}
+        }
+        image.alt=label.textContent;
+      }else{
+        const attribute=widget.attribute&&state?entity.attributes?.[widget.attribute]:undefined;
+        const attributeValue=Array.isArray(attribute)?attribute.map(item=>typeof item==="object"?JSON.stringify(item):String(item)).join("\n"):
+          attribute!==undefined&&attribute!==null?typeof attribute==="object"?JSON.stringify(attribute):String(attribute):null;
+        value.textContent=widget.type==="notice"?widget.text:
+          widget.type==="plan"?planStatus(state,this.language):
+          widget.attribute?attributeValue??this.words.unavailable:
+          state?state+(entity.attributes?.unit_of_measurement?" "+entity.attributes.unit_of_measurement:""):this.words.unavailable;
+      }
+    }
   }
 
   renderAlert(now) {
@@ -351,6 +527,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     if (!this.rawConfig || !this.shadowRoot) return;
     this.resolveConfig();
     this.applyTheme();
+    this.renderWidgets();
     this.renderCalendar(now);
     this.renderWeather();
     this.renderBadge("home","home_alert","home");
@@ -358,6 +535,10 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.renderBadge("observance","issur_melacha","observance");
     this.renderAlert(now);
     this.renderClock(now);
+    if(this.isConnected){
+      this.sendHeartbeat();
+      if(this.activated&&document.visibilityState==="visible"&&Date.now()-(this.lastWakeAttempt||0)>=30000)this.acquireWakeLock();
+    }
   }
 
   tick(now = this.now()) {

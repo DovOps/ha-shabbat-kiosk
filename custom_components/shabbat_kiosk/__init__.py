@@ -14,6 +14,7 @@ from homeassistant.helpers.storage import Store
 
 from .alert_controller import KioskController, store_key
 from .const import DEFAULT_DURATION, DOMAIN, STATIC_PATH
+from .launch import store_key as display_store_key
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.SENSOR]
@@ -29,6 +30,29 @@ SIMULATE_SCHEMA = vol.Schema({
     vol.Optional("target_profile"): vol.All(cv.string, vol.Length(min=1, max=60)),
     vol.Optional("audio_target"): cv.entity_id,
     vol.Optional("confirm_audio", default=False): cv.boolean,
+})
+
+DISPLAY_SCHEMA = vol.Schema({
+    vol.Required("confirmed"): vol.All(cv.boolean, vol.In([True])),
+    vol.Required("profile"): cv.string,
+    vol.Optional("layout"): dict,
+})
+TARGET_SCHEMA = vol.Schema({
+    vol.Required("confirmed"): vol.All(cv.boolean, vol.In([True])),
+    vol.Required("target_id"): cv.string,
+    vol.Optional("target"): dict,
+})
+ACTION_SCHEMA = vol.Schema({
+    vol.Required("confirmed"): vol.All(cv.boolean, vol.In([True])),
+    vol.Required("target_id"): cv.string,
+    vol.Required("action"): vol.In(["launch", "restore"]),
+})
+HEARTBEAT_SCHEMA = vol.Schema({
+    vol.Required("target_id"): cv.string,
+    vol.Required("profile"): cv.string,
+    vol.Required("visible"): cv.boolean,
+    vol.Required("fullscreen"): cv.boolean,
+    vol.Required("wake_lock"): cv.boolean,
 })
 
 
@@ -50,6 +74,32 @@ async def async_setup(hass, config):
 
     async def configure(call):
         await controller().async_configure_backoff(call.data["amber_backoff_minutes"])
+
+    async def save_layout(call):
+        try:
+            await controller().displays.async_layout(call.data["profile"], call.data.get("layout"))
+        except ValueError as exc:
+            raise HomeAssistantError(str(exc)) from exc
+
+    async def save_target(call):
+        try:
+            await controller().displays.async_target(call.data["target_id"], call.data.get("target"))
+        except ValueError as exc:
+            raise HomeAssistantError(str(exc)) from exc
+
+    async def target_action(call):
+        await controller().displays.async_action(call.data["target_id"], call.data["action"], call.context)
+
+    async def heartbeat(call):
+        user_id = call.context.user_id
+        if not user_id or not (user := await hass.auth.async_get_user(user_id)) or not user.is_active:
+            raise HomeAssistantError("An authenticated display user is required")
+        await controller().displays.async_heartbeat(call)
+
+    async_register_admin_service(hass, DOMAIN, "save_layout", save_layout, schema=DISPLAY_SCHEMA)
+    async_register_admin_service(hass, DOMAIN, "save_target", save_target, schema=TARGET_SCHEMA)
+    async_register_admin_service(hass, DOMAIN, "target_action", target_action, schema=ACTION_SCHEMA)
+    hass.services.async_register(DOMAIN, "heartbeat", heartbeat, schema=HEARTBEAT_SCHEMA)
 
     async_register_admin_service(hass, DOMAIN, "simulate", simulate, schema=SIMULATE_SCHEMA)
     async_register_admin_service(hass, DOMAIN, "configure", configure, schema=CONFIGURE_SCHEMA)
@@ -88,3 +138,4 @@ async def async_unload_entry(hass, entry):
 async def async_remove_entry(hass, entry):
     """Remove the integration-specific record store when explicitly removed."""
     await Store(hass, 1, store_key(entry.entry_id), atomic_writes=True).async_remove()
+    await Store(hass, 1, display_store_key(entry.entry_id), atomic_writes=True).async_remove()

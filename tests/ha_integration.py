@@ -49,7 +49,7 @@ def raw(category, offset, area=LOCAL, channel="mobile", title=None):
     }
 
 
-async def boot(config_dir):
+async def boot(config_dir, extra_config=None):
     hass = HomeAssistant(config_dir)
     loader.async_setup(hass)
     hass.config.skip_pip = True
@@ -61,6 +61,7 @@ async def boot(config_dir):
         },
         "http": {"server_host": "127.0.0.1", "server_port": 8123},
         "frontend": {}, "config": {},
+        **(extra_config or {}),
     }
     assert await async_from_config_dict(config, hass)
     await hass.async_start()

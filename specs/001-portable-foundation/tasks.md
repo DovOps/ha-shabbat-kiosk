@@ -36,7 +36,9 @@
   test events, audio target selection and simulation lifetime. Follow
   SK-11 through SK-17 and isolate real alert entities. See
   [feature 002](../002-ha-integration-simulator/verification.md).
-- [ ] H002 Add guided configurable dashboard/profile/widgets including
-  synagogue, blueprint and Shabbat Flow adapters.
-- [ ] H003 Add target scheduling and visible/fullscreen heartbeat adapters,
-  followed by disposable HA and physical display verification.
+- [x] H002 Add managed profile/widget editor, including generic schedule,
+  plan and read-only image widgets. See [feature 003](../003-widgets-launch-targets/verification.md).
+- [x] H003 Add target scheduling and visible/fullscreen heartbeat adapters,
+  verified in disposable HA. Physical display acceptance remains pending.
+- [ ] H004 Add guided dashboard creation and richer synagogue, blueprint and
+  Shabbat Flow source adapters; complete physical display verification.

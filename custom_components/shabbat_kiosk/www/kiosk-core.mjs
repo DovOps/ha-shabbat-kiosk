@@ -140,13 +140,38 @@ export function selectPresentation({live, simulation, previousUrgency = null, al
 }
 
 
-/** Merge explicit card overrides into the integration's published defaults. */
+export const DEFAULT_WIDGETS = Object.freeze([
+  {type:"times",width:"full"},
+  {type:"calendar",width:"full"},
+]);
+
+/** Merge explicit card overrides with the selected profile and global defaults. */
 export function resolveDisplayConfig(raw = {}, defaults = {}) {
+  const profile = raw.profile || defaults.targets?.[raw.target]?.profile || defaults.profiles?.[0] || "default";
+  const layout = defaults.layouts?.[profile] || {};
+  const overrides = {...layout};
+  if (overrides.theme === "inherit") delete overrides.theme;
+  if (overrides.language === "inherit") delete overrides.language;
   return {
-    ...defaults,
-    ...raw,
-    profile: raw.profile || defaults.profiles?.[0] || "default",
+    ...defaults, ...overrides, ...raw, profile,
     entities: {...(defaults.entities || {}), ...(raw.entities || {})},
     countdown: normalizeCountdown({...(defaults.countdown || {}), ...(raw.countdown || {})}),
+    widgets: Array.isArray(raw.widgets) ? raw.widgets : Array.isArray(layout.widgets) ? layout.widgets : DEFAULT_WIDGETS,
   };
+}
+
+export function planStatus(state, language="en") {
+  if (["armed","running","active","on"].includes(state)) return language === "he" ? "האוטומציה פעילה" : "Automation Active";
+  if (["idle","inactive","off","not_armed","disarmed","not_activated"].includes(state)) return language === "he" ? "לא הופעלה" : "Not Activated";
+  return language === "he" ? "מצב התוכנית לא זמין" : "Plan unavailable";
+}
+
+/** Restrict image rendering to HA's own origin and never allow an interactive frame. */
+export function safeImageUrl(value, base) {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const url = new URL(value, base);
+    return url.origin === new URL(base).origin && ["http:","https:"].includes(url.protocol) &&
+      !url.username && !url.password ? url.href : null;
+  } catch { return null; }
 }

@@ -143,6 +143,9 @@
       },
       "simulation": {
         "name": "Shabbat Kiosk Simulation"
+      },
+      "targets": {
+        "name": "Shabbat Kiosk Display Targets"
       }
     }
   }

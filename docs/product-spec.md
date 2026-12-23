@@ -1,6 +1,6 @@
 # Shabbat Kiosk product specification
 
-**Status** — Standalone HA setup, persistent Oref controller and administrator simulator implemented in development. See the [current milestone](../specs/002-ha-integration-simulator/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
+**Status** — Standalone HA setup, persistent Oref controller, administrator simulator, managed profile widgets and launch target lifecycle implemented in development. See the [current milestone](../specs/003-widgets-launch-targets/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
 
 ## 1. Purpose and architecture
 
@@ -133,11 +133,15 @@ claiming full interoperability.
 
 1. Portable reference foundation with separately configured clock, calendar,
    weather and observance display, countdown and alert/simulator contract.
-2. Installable HA setup and managed configurable profiles/widget creation;
-   provide generic entity, synagogue schedule and read-only visualization
-   adapters.
-3. Generic target lifecycle with browser, Echo Show, Fully Kiosk Browser and
-   HA script adapters; demonstrate full-observance endurance.
+2. Installable HA setup and managed profile/widget editor implemented,
+   including generic readings, schedule text, notices, plan status and
+   read-only image entities. Guided Lovelace dashboard creation, richer
+   calendar/synagogue/blueprint adapters and direct Shabbat Flow integration
+   remain pending.
+3. Generic target lifecycle with browser, Echo Show script, Fully Kiosk
+   Browser and HA script adapters implemented, with persistent opt-in
+   scheduling, bounded retry, restoration and observed health. Demonstrate
+   physical device compatibility and full-observance endurance separately.
 4. Optional Shabbat Flow read-only adapter and absence-of-integration tests.
 5. Oref provider contract, state persistence and management simulator are
    implemented in development. Complete installed-provider version compatibility,

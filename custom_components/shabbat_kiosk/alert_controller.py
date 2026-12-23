@@ -17,6 +17,7 @@ from .alert_model import ACTIVE_CATEGORIES, TRUSTED_CHANNELS, apply_record, disp
 from .configuration import display_config, effective_settings, lines
 from .const import DOMAIN, SIMULATION_EVENT
 from .provider import snapshot
+from .launch import DisplayManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ class KioskController:
         self.listeners = set()
         self.unsubscribers = []
         self.closed = False
+        self.displays = DisplayManager(self)
 
     async def async_start(self):
         try:
@@ -102,10 +104,12 @@ class KioskController:
         self.unsubscribers.append(self.hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STARTED, self._started
         ))
+        await self.displays.async_start()
         await self.async_reconcile()
 
     async def async_stop(self):
         self.closed = True
+        await self.displays.async_stop()
         for unsubscribe in self.unsubscribers:
             unsubscribe()
         self.unsubscribers.clear()
@@ -222,7 +226,10 @@ class KioskController:
     @callback
     def settings_attributes(self):
         return {
-            "display": display_config(self.settings, self.ids),
+            "display": {
+                **display_config(self.settings, self.ids),
+                **self.displays.config_attributes(),
+            },
             "live_entity": self.ids.get("oref_home"),
             "simulation_entity": self.ids.get("simulation"),
             "oref_enabled": self.settings["oref_enabled"],

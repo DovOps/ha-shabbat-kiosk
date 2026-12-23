@@ -51,3 +51,76 @@ simulate:
       default: false
       selector:
         boolean:
+save_layout:
+  name: Save display profile layout
+  description: Save confirmed per-profile widgets and appearance. Omit layout to reset.
+  fields:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+    profile:
+      required: true
+      selector:
+        text:
+    layout:
+      selector:
+        object:
+save_target:
+  name: Save launch target
+  description: Save confirmed target configuration. Omit target to remove it.
+  fields:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+    target_id:
+      required: true
+      selector:
+        text:
+    target:
+      selector:
+        object:
+target_action:
+  name: Test launch or restore
+  description: Dispatch a confirmed action on one configured display.
+  fields:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+    target_id:
+      required: true
+      selector:
+        text:
+    action:
+      required: true
+      selector:
+        select:
+          options:
+            - launch
+            - restore
+heartbeat:
+  name: Report display health
+  description: Report observed browser status for a matching target/profile.
+  fields:
+    target_id:
+      required: true
+      selector:
+        text:
+    profile:
+      required: true
+      selector:
+        text:
+    visible:
+      required: true
+      selector:
+        boolean:
+    fullscreen:
+      required: true
+      selector:
+        boolean:
+    wake_lock:
+      required: true
+      selector:
+        boolean:

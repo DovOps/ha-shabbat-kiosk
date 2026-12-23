@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   normalizeCountdown, timestamp, countdownRemaining, canChangeTheme,
-  entityOf, formatTime, selectPresentation, resolveDisplayConfig,
+  entityOf, formatTime, selectPresentation, resolveDisplayConfig, planStatus, safeImageUrl,
 } from "../custom_components/shabbat_kiosk/www/kiosk-core.mjs";
 
 test("countdown uses the actual candle-lighting instant and bounded cycle", () => {
@@ -85,4 +85,24 @@ test("integration defaults and explicit card overrides preserve profile isolatio
   const base = {live,alertConfigured:true,simulation,now:2000};
   assert.equal(selectPresentation({...base,profile:"default"}).phase,"normal");
   assert.equal(selectPresentation({...base,profile:"spare"}).phase,"warning");
+});
+
+test("profile layouts and target defaults preserve per-card overrides",()=>{
+  const defaults={profiles:["default","spare"],theme:"light",language:"en",
+    layouts:{spare:{theme:"dark",language:"he",font_scale:120,show_weather:false,widgets:[{type:"notice",text:"Example"}]}},
+    targets:{echo:{profile:"spare"}}};
+  const resolved=resolveDisplayConfig({target:"echo"},defaults);
+  assert.equal(resolved.profile,"spare");
+  assert.equal(resolved.font_scale,120);
+  assert.equal(resolved.show_weather,false);
+  assert.equal(resolved.theme,"dark");
+  assert.equal(resolved.widgets[0].type,"notice");
+  assert.equal(resolveDisplayConfig({profile:"default"},defaults).widgets[0].type,"times");
+  assert.deepEqual(resolveDisplayConfig({target:"echo",theme:"light",widgets:[]},defaults).widgets,[]);
+  assert.equal(planStatus("armed"),"Automation Active");
+  assert.equal(planStatus("off"),"Not Activated");
+  assert.equal(planStatus("unavailable"),"Plan unavailable");
+  assert.equal(safeImageUrl("/api/image_proxy/image.example","https://example.invalid/dashboard"),"https://example.invalid/api/image_proxy/image.example");
+  assert.equal(safeImageUrl("https://different.invalid/image","https://example.invalid/dashboard"),null);
+  assert.equal(safeImageUrl("javascript:alert(1)","https://example.invalid/dashboard"),null);
 });
