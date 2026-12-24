@@ -177,3 +177,46 @@ export function safeImageUrl(value, base) {
       !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
+
+/** Match a published Friday/Saturday pair to this display's reference instants.
+ * Never use a wall clock without verifying its date in the configured zone.
+ */
+export function publishedTimes(candle, end, source, timezone, now) {
+  const fallback = {candle, end, status:"unavailable"};
+  if (!source || !Number.isFinite(candle) || !Number.isFinite(end) || !timezone || end <= now || candle >= end) return fallback;
+  let formatter;
+  try {
+    formatter = new Intl.DateTimeFormat("sv-SE", {timeZone:timezone, year:"numeric", month:"2-digit",
+      day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+  } catch { return fallback; }
+  const local = instant => {
+    const parts = Object.fromEntries(formatter.formatToParts(instant).map(part => [part.type,part.value]));
+    return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+  };
+  const friday = local(candle).slice(0,10), saturday = local(end).slice(0,10);
+  const midnight = Date.parse(saturday + "T00:00:00Z");
+  if (new Date(midnight).getUTCDay() !== 6 ||
+      new Date(midnight - 86400000).toISOString().slice(0,10) !== friday) return fallback;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(source?.date) || !Number.isFinite(Date.parse(source.date)) ||
+      new Date(source.date).toISOString().slice(0,10) !== source.date) return fallback;
+  if (source.date !== saturday) return {...fallback, status:"wrong_week", expected:saturday, received:source.date};
+  if (source.fetch_failed || source.unavailable) return fallback;
+  function resolve(day, value) {
+    if (typeof value !== "string" || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+    const target = day + " " + value.padStart(5,"0");
+    const wall = Date.parse(target.replace(" ","T") + ":00Z");
+    // Compare both sides of an offset transition. Reject skipped and repeated minutes.
+    const matches = new Set();
+    for (const probe of [wall - 86400000, wall, wall + 86400000]) {
+      const offset = Date.parse(local(probe).replace(" ","T") + ":00Z") - probe;
+      const instant = wall - offset;
+      if (Number.isFinite(instant) && local(instant) === target) matches.add(instant);
+    }
+    return matches.size === 1 ? [...matches][0] : null;
+  }
+  const startAt = resolve(friday, source.candle_lighting);
+  const endAt = resolve(saturday, source.havdalah);
+  if (startAt === null || endAt === null || startAt >= endAt ||
+      Math.abs(startAt - candle) > 10800000 || Math.abs(endAt - end) > 10800000) return fallback;
+  return {candle:startAt, end:endAt, status:"published"};
+}

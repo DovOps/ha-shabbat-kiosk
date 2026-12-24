@@ -1,8 +1,8 @@
 import {
-  timestamp, countdownRemaining, canChangeTheme,
+  publishedTimes, timestamp, countdownRemaining, canChangeTheme,
   entityOf, usefulState, formatTime, formatDate, selectPresentation, resolveDisplayConfig, planStatus, safeImageUrl,
 } from "./kiosk-core.mjs";
-import {selectedLanguage, rtl, localizedWords, weatherText} from "./localization.mjs";
+import {TIME_SOURCES, selectedLanguage, rtl, localizedWords, weatherText} from "./localization.mjs";
 import {isContentWidget, createContentWidget, renderContentWidget} from "./content-widgets.mjs";
 import "./shabbat-kiosk-admin.js";
 import "./shabbat-kiosk-manager.js";
@@ -165,6 +165,8 @@ export class ShabbatKioskDisplay extends HTMLElement {
         .blueprint-marker[data-tone="unavailable"] .marker-icon,.blueprint-marker[data-tone="unavailable"] .marker-caption{background:var(--warning-bg);color:var(--warning)}
         @container(max-width:400px){.schedule-row{grid-template-columns:1fr;gap:3px}}
         @media(max-width:650px){.widget-grid>[data-width="half"]{grid-column:1/-1}}
+        .time-source{grid-column:1/-1;font-weight:650;overflow-wrap:anywhere}
+        .time-source[data-warning="true"]{background:var(--warning-bg);color:var(--warning);padding:10px 14px;border-inline-start:6px solid currentColor;border-radius:6px;font-size:clamp(17px,1.8vw,30px)}
         .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         .tile{background:var(--tile);padding:clamp(12px,1.6vw,24px);border-radius:10px;display:grid;gap:4px;min-width:0}
         .tile small{font-size:clamp(12px,1.3vw,19px);color:var(--tile-label)}.tile strong{font-size:calc(clamp(24px,3.8vw,54px)*var(--font-scale,1));font-weight:680;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -225,6 +227,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
         </header>
         <div class="widget-grid" id="widgetGrid">
         <div class="tiles" id="times">
+          <div class="time-source" role="status" id="timeSource" hidden></div>
           <div class="tile"><small id="candlesLabel"></small><strong id="candlesValue" dir="ltr"></strong></div>
           <div class="tile"><small id="endLabel"></small><strong id="endValue" dir="ltr"></strong></div>
         </div>
@@ -340,8 +343,25 @@ export class ShabbatKioskDisplay extends HTMLElement {
     const options = {language:this.language, timezone:this.timezone, seconds:false, hour12:this.config.hour12 === true};
     this.el("title").textContent = this.config.title || words.title;
     this.el("date").textContent = formatDate(now, options);
-    this.candleAt = timestamp(this.state("candle_lighting"));
-    const endAt = timestamp(this.state("havdalah"));
+    const candle = timestamp(this.state("candle_lighting"));
+    const end = timestamp(this.state("havdalah"));
+    const source = this.entity("published_times");
+    const attributes = source?.attributes;
+    const selected = publishedTimes(candle, end, this.connected && usefulState(source) ? attributes : null, this.timezone, now);
+    this.candleAt = selected.candle;
+    const endAt = selected.end;
+    const banner = this.el("timeSource");
+    banner.hidden = !this.config.entities.published_times;
+    if (!banner.hidden) {
+      const [official,wrongWeek,expected,calculated,unavailable] = TIME_SOURCES[this.language];
+      const name = attributes?.friendly_name || this.config.entities.published_times;
+      banner.dataset.warning = String(selected.status !== "published");
+      const message = selected.status === "published" ? official
+        : selected.status === "wrong_week" ? `${wrongWeek} · ${selected.received} · ${expected} ${selected.expected} · ${calculated}`
+        : `${unavailable} · ${calculated}`;
+      const label = `${name} · ${message}`;
+      if (banner.textContent !== label) banner.textContent = label;
+    }
     this.el("candlesLabel").textContent = words.candles;
     this.el("candlesValue").textContent = this.candleAt === null ? "—" : formatTime(this.candleAt, options);
     this.el("endLabel").textContent = words.end;

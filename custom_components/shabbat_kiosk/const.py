@@ -11,6 +11,7 @@ LANGUAGES = ("en", "he", "fr", "es", "ru", "ar")
 DISPLAY_ENTITIES = {
     "candle_lighting": ["sensor", "input_datetime"],
     "havdalah": ["sensor", "input_datetime"],
+    "published_times": "sensor",
     "hebrew_date": ["sensor", "input_text"],
     "parasha": ["sensor", "input_text"],
     "holiday": ["sensor", "input_text"],

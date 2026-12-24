@@ -194,13 +194,14 @@ async def exercise(config_dir):
         expect(hass, LIVE, "normal")
         entry = hass.config_entries.async_entries(DOMAIN)[0]
         flow = await hass.config_entries.options.async_init(entry.entry_id)
-        result = await hass.config_entries.options.async_configure(flow["flow_id"], {**DISPLAY, "theme": "dark"})
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], {**DISPLAY, "theme": "dark", "published_times": "sensor.fixture_published"})
         assert result["step_id"] == "alerts", result
         result = await hass.config_entries.options.async_configure(flow["flow_id"], {**ALERTS, "amber_backoff_minutes": 8})
         assert result["type"] == "create_entry", result
         await settle(hass)
         assert expect(hass, SETTINGS, "ready").attributes["amber_backoff_minutes"] == 8
         assert expect(hass, SETTINGS, "ready").attributes["display"]["theme"] == "dark"
+        assert expect(hass, SETTINGS, "ready").attributes["display"]["entities"]["published_times"] == "sensor.fixture_published"
         admin = next(user for user in await hass.auth.async_get_users() if user.name == "Test admin")
         await hass.services.async_call(DOMAIN, "configure", {"confirmed": True, "amber_backoff_minutes": 7},
                                        blocking=True, context=Context(user_id=admin.id))

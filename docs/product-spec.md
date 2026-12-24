@@ -32,6 +32,7 @@ levels](#7-verification-and-migration).
 | --- | --- |
 | SK-01 | Install independently and expose an authenticated HA kiosk view or documented Lovelace card with stable URL; guided setup and preview are the target workflow. |
 | SK-02 | Configure by entity selection and location/convention. Support Israel/diaspora dates, timezone, candle lighting, Havdalah, contiguous Shabbat/Yom Tov and daylight-saving boundaries. |
+| SK-02a | A selected published timetable supplies a matching Friday/Saturday pair for display and countdown. Clearly identify both dates on wrong-week fallback. See [published times](../specs/006-published-times/spec.md). |
 | SK-03 | Named display profiles with widget layout, font scale, light/dark theme, language, display size and target selection. Allow shared and target-specific preferences. |
 | SK-04 | Configure, add/remove, reorder and size widgets in an admin editor. Optional sources give useful unavailable feedback; empty optional widgets can be hidden. |
 | SK-05 | Keep displays readable and mostly noninteractive while the configured Issur Melacha state is active or unavailable. Theme controls are gated; real alerts and periodic display information continue. Provide pre-observance activation when required. |

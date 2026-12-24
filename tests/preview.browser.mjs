@@ -247,6 +247,27 @@ try {
   assert(await displayManager.getByRole("button",{name:"שמירת פריסה"}).isVisible());
   await page.evaluate(()=>{window.targetDisplay.remove();window.displayManager.remove();});
   assert.deepEqual(errors,[]);
+  await page.evaluate(() => {
+    const display=document.getElementById("kiosk");
+    const hass=display._hass;
+    const config=display.rawConfig;
+    const source="sensor.fixture_timetable";
+    const published={friendly_name:"Example",date:"2026-01-03",candle_lighting:"16:14",havdalah:"17:38"};
+    const render=(attributes,language="en")=>{
+      display.setConfig({...config,language,entities:{...config.entities,published_times:source}});
+      display.hass={...hass,states:{...hass.states,[source]:{state:"ready",attributes}}};
+      display.update(Date.parse("2026-01-02T15:39:00+02:00"));
+      return display.el("timeSource").textContent;
+    };
+    if (!render(published).includes("Official times") || display.candleAt!==Date.parse("2026-01-02T16:14:00+02:00")
+        || !display.el("endValue").textContent.includes("17:38")) throw Error("Published pair missing");
+    const warning=render({...published,date:"2025-12-27"},"he");
+    if (!warning.includes("השבוע שגוי") || !warning.includes("2026-01-03") || !warning.includes("2025-12-27")
+        || display.candleAt!==Date.parse("2026-01-02T16:24:00+02:00")) throw Error("Wrong-week fallback missing");
+    display.setConfig(config);
+    display.hass=hass;
+    if (!display.el("timeSource").hidden) throw Error("Source was not removed");
+  });
   if(process.env.PREVIEW_SCREENSHOT_DIR){
     await mkdir(process.env.PREVIEW_SCREENSHOT_DIR,{recursive:true});
     await page.setViewportSize({width:1280,height:800});

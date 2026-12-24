@@ -166,6 +166,34 @@ publishes a bounded `sensor.shabbat_kiosk_flow` summary, and has no planner
 or execution actions. It uses the plan's labels with language fallback,
 and does not determine candle-lighting or launch times.
 
+### Official published times
+
+In **Shabbat Kiosk → Integration settings → Configure**, select the optional
+**Official published times** sensor. Keep the usual candle-lighting and
+Havdalah timestamp entities configured as date references and fallback times.
+Use a trusted local timetable integration or template sensor with a valid
+state, a recognizable friendly name and these example attributes.
+
+```yaml
+date: "2028-01-01"          # Saturday in the display timezone
+candle_lighting: "16:10"  # Friday, 24-hour local time
+havdalah: "17:40"         # Saturday, 24-hour local time
+fetch_failed: false
+```
+
+A dashboard can override the sensor with `entities.published_times` or
+set it to `null` to opt out. A matching pair controls the time tiles and
+candle-lighting countdown. The source is named above the times. A wrong-week
+warning shows the supplied and expected dates. On failure the display falls
+back to both reference values together. It rejects unavailable sensors,
+invalid or ambiguous hours, values over three hours from their references,
+and periods other than a Friday–Saturday pair. The provider should set
+`fetch_failed: true` on refresh failure. The integration reads local HA
+state and leaves source retrieval to the selected provider.
+
+Scheduled launches, observance locks and plan execution continue to use
+their own configured inputs. The synagogue schedule widget is independent.
+
 ### Synagogue schedules
 
 Add a **Synagogue schedule** widget and choose a source, viewing horizon

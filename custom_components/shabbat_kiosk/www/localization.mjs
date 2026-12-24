@@ -251,3 +251,12 @@ export function weatherText(condition,value,fallback){
   const key=WEATHER_KEYS.indexOf(condition);
   return EXTRA[languageCode(value)]?.weather?.[key]||fallback;
 }
+
+export const TIME_SOURCES = {
+  en:["Official times","Wrong week","Expected","Calculated times","Published times unavailable"],
+  he:["זמנים רשמיים","השבוע שגוי","השבוע הנדרש","זמנים מחושבים","הזמנים הרשמיים אינם זמינים"],
+  fr:["Horaires officiels","Mauvaise semaine","Date attendue","Horaires calculés","Horaires publiés indisponibles"],
+  es:["Horarios oficiales","Semana incorrecta","Fecha esperada","Horarios calculados","Horarios publicados no disponibles"],
+  ru:["Официальное время","Другая неделя","Ожидается","Расчётное время","Опубликованное время недоступно"],
+  ar:["الأوقات الرسمية","الأسبوع غير صحيح","التاريخ المتوقع","أوقات محسوبة","الأوقات المنشورة غير متاحة"],
+};
