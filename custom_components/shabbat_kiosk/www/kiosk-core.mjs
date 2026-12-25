@@ -200,7 +200,7 @@ export function publishedTimes(candle, end, source, timezone, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(source?.date) || !Number.isFinite(Date.parse(source.date)) ||
       new Date(source.date).toISOString().slice(0,10) !== source.date) return fallback;
   if (source.date !== saturday) return {...fallback, status:"wrong_week", expected:saturday, received:source.date};
-  if (source.fetch_failed || source.unavailable) return fallback;
+  if (source.fetch_failed || source.unavailable || (source.source_timezone && source.source_timezone !== timezone)) return fallback;
   function resolve(day, value) {
     if (typeof value !== "string" || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(value)) return null;
     const target = day + " " + value.padStart(5,"0");

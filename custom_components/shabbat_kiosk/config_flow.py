@@ -55,6 +55,7 @@ def display_schema(values):
         field("countdown_duration_seconds", values): number(1, 299),
         field("profiles", values): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         field("flow_enabled", values): boolean,
+        field("ksym_enabled", values): boolean,
     }
     entries.update({
         field(key, values, optional=True): entity(domains)

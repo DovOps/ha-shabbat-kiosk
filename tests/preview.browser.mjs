@@ -214,6 +214,12 @@ try {
   assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="save_layout"&&call.data.profile==="spare"&&call.data.layout.widgets.length===3));
   await displayManager.locator("#targetSelector select").selectOption("echo");
   assert(await displayManager.getByRole("link",{name:"Open configured URL"}).isVisible());
+  await displayManager.getByLabel("Confirm Echo launches").check();
+  assert((await displayManager.locator("#scheduleHelp").textContent()).includes("10 seconds"));
+  await displayManager.getByLabel("Schedule before candle lighting").check();
+  assert.equal(await displayManager.getByLabel("Retry interval (seconds)").count(),0);
+  await displayManager.getByLabel("Schedule before candle lighting").uncheck();
+  await displayManager.getByLabel("Confirm Echo launches").uncheck();
   page.once("dialog",dialog=>dialog.dismiss());
   await displayManager.getByRole("button",{name:"Test launch",exact:true}).click();
   assert(!(await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="target_action"));
@@ -221,6 +227,8 @@ try {
   await displayManager.getByRole("button",{name:"Test launch",exact:true}).click();
   assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="target_action"&&call.data.target_id==="echo"));
   await displayManager.locator("#targetSelector select").selectOption("");
+  await displayManager.getByLabel("Report Silk activation").check();
+  assert.equal(await displayManager.getByLabel("Schedule before candle lighting").count(),0);
   await displayManager.getByLabel("Target ID",{exact:true}).fill("tablet");
   await displayManager.getByLabel("Display name",{exact:true}).fill("Example tablet");
   await displayManager.getByLabel("Launch method",{exact:true}).selectOption("fully_kiosk");
@@ -230,7 +238,65 @@ try {
   page.once("dialog",dialog=>dialog.accept());
   await displayManager.getByRole("button",{name:"Save target",exact:true}).click();
   assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="save_target"&&call.data.target.type==="fully_kiosk"&&call.data.target.scheduled));
+  await target.scrollIntoViewIfNeeded();
+  const receipts=await page.evaluate(()=>{
+    const original=Date.now;
+    let now=original();
+    Date.now=()=>now;
+    const target=window.targetDisplay,hass=window.displayHass;
+    const cfg=hass.states["sensor.shabbat_kiosk_settings"].attributes.display.targets.echo;
+    const messages=[];
+    hass.callApi=async(method,path,body)=>messages.push({method,path,...body});
+    history.replaceState(null,"","?kiosk&kiosk_launch=example_123");
+    Object.defineProperty(document,"hasFocus",{configurable:true,value:()=>false});
+    Object.assign(cfg,{type:"browser",silk_bridge:true});
+    target.hass=hass;
+    const nonSilk=messages.length;
+    Object.defineProperty(navigator,"userAgent",{configurable:true,value:"Example Silk/123"});
+    target.hass=hass;
+    for(let i=1;i<=20;i++){now+=1000;target.sendHeartbeat();}
+    const probes=messages.length;
+    now+=19000;target.sendHeartbeat();
+    const paused=messages.length;
+    now+=1000;target.sendHeartbeat();
+    Object.defineProperty(document,"hasFocus",{configurable:true,value:()=>true});
+    window.dispatchEvent(new Event("focus"));
+    window.receipts=messages;
+    Date.now=original;
+    return {nonSilk,probes,paused,messages};
+  });
+  assert.equal(receipts.nonSilk,0);
+  assert.equal(receipts.probes,11);
+  assert.equal(receipts.paused,11);
+  assert.equal(receipts.messages.length,13);
+  assert.deepEqual(receipts.messages[0],{method:"POST",path:"alexa_floorplan/activation",
+    launch_id:"example_123",visible:true,focused:false,active:false});
+  assert(receipts.messages.at(-1).focused);
   await target.locator("#activateDisplay").click();
+  assert(await page.evaluate(()=>window.receipts.at(-1).active));
+  // On a Silk device without wake lock, verify the opt-in silent fallback
+  // starts only with activation and releases its media on deactivation.
+  await target.locator("#activateDisplay").click();
+  const wakeLock=await page.evaluateHandle(()=>navigator.wakeLock);
+  await page.evaluate(()=>Object.defineProperty(navigator,"wakeLock",{configurable:true,value:undefined}));
+  await target.locator("#activateDisplay").click();
+  await page.waitForFunction(()=>window.receipts.at(-1).active && window.targetDisplay.keepAlive?.readyState>=2);
+  await target.locator("#activateDisplay").click();
+  assert(await page.evaluate(()=>!window.receipts.at(-1).active && !window.targetDisplay.keepAlive));
+  await page.evaluate(lock=>Object.defineProperty(navigator,"wakeLock",{configurable:true,value:lock}),wakeLock);
+  await target.locator("#activateDisplay").click();
+  const native=await page.evaluate(()=>{
+    const target=window.targetDisplay,hass=window.displayHass;
+    const cfg=hass.states["sensor.shabbat_kiosk_settings"].attributes.display.targets.echo;
+    Object.assign(cfg,{type:"echo_show",silk_bridge:false,echo_confirmation:true});
+    const count=window.receipts.length;
+    target.hass=hass;
+    target.sendHeartbeat(true);
+    return {extra:window.receipts.length-count,report:window.displayCalls.at(-1).data};
+  });
+  assert.equal(native.extra,0);
+  assert.equal(native.report.launch_id,"example_123");
+  assert(native.report.focused&&native.report.visible&&native.report.fullscreen&&native.report.wake_lock);
   assert((await page.evaluate(()=>window.displayCalls)).some(call=>call.service==="heartbeat"&&call.data.fullscreen&&call.data.wake_lock));
   await page.evaluate(()=>{
     window.displayHass.states["binary_sensor.example_issur"].state="on";

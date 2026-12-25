@@ -1,0 +1,10 @@
+# Verification for 0.6.0-dev.1
+
+- **US1**. Eight Python unit tests and sixteen Node tests passed across the project. Generated weekly tables exercise the year boundary, multiple sections, hidden rows, incomplete, invalid and duplicate times. The source-timezone check and existing pair, date and countdown tests pass. A read-only format check also parsed the public KSYM page. No published timetable contents are bundled.
+- **US2**. The Chromium preview exercised target settings, a mocked Silk user agent, authenticated API call shape, visible-but-unfocused state, focus changes, immediate receipt, ten two-second probes, the steady 20-second report and separate fullscreen/wake-lock and silent-loop activation. Non-Silk and standalone paths did not send external activation calls. Preview, content and onboarding browser suites passed, including RTL and locked controls.
+- **US3**. A network-disabled HA Core 2026.12.3 installation ran an event-only script. A real ten-second timer produced one matching retry after 10.06 seconds in a local run. Controlled time covered stale focus, unrelated IDs, activation, pending cancellation, HOME warning and unavailable observance gates, pre-start deadlines, T−30, T−15, suppression when fresh, reload and removal.
+- **Regression and delivery**. All six isolated Core scripts passed. KSYM used a mocked fetch with real configuration and sensor lifecycle, refresh cadence, week change, timeout, explicit override and disable checks. Other suites covered persistent alerts, target scheduling, packaged onboarding, configuration recovery, Local Calendar and the pinned Flow fixture. The microsite and development ZIP built. SHA-256 verification passed.
+
+## Remaining acceptance
+
+The external activation endpoint was mocked. No physical Echo, live HA instance, Alexa account, voice announcements or production alert delivery were exercised. Check Silk foreground behavior, pre-observance activation, screen endurance, provider changes and restoration on a separate device before cutover. Certification or release publication is outside this milestone.

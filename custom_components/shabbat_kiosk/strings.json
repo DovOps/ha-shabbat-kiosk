@@ -26,7 +26,8 @@
           "next_change": "Next planned change",
           "weather": "Outside weather",
           "issur_melacha": "Issur Melacha",
-          "flow_enabled": "Publish read-only Shabbat Flow summary to dashboard users"
+          "flow_enabled": "Publish read-only Shabbat Flow summary to dashboard users",
+          "ksym_enabled": "Fetch KSYM weekly times (Israel) and use when no timetable sensor is selected"
         }
       },
       "alerts": {
@@ -85,7 +86,8 @@
           "next_change": "Next planned change",
           "weather": "Outside weather",
           "issur_melacha": "Issur Melacha",
-          "flow_enabled": "Publish read-only Shabbat Flow summary to dashboard users"
+          "flow_enabled": "Publish read-only Shabbat Flow summary to dashboard users",
+          "ksym_enabled": "Fetch KSYM weekly times (Israel) and use when no timetable sensor is selected"
         }
       },
       "alerts": {
@@ -157,6 +159,9 @@
       },
       "flow": {
         "name": "Shabbat Kiosk Flow Summary"
+      },
+      "ksym": {
+        "name": "KSYM"
       }
     }
   }

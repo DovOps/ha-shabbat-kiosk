@@ -26,7 +26,8 @@
           "next_change": "Prochain changement prévu",
           "weather": "Météo extérieure",
           "issur_melacha": "Issour melakha",
-          "flow_enabled": "Publier le résumé Shabbat Flow en lecture seule aux utilisateurs du tableau de bord"
+          "flow_enabled": "Publier le résumé Shabbat Flow en lecture seule aux utilisateurs du tableau de bord",
+          "ksym_enabled": "Charger les horaires KSYM (Israël) et les utiliser si aucun capteur horaire n’est sélectionné"
         }
       },
       "alerts": {
@@ -85,7 +86,8 @@
           "next_change": "Prochain changement prévu",
           "weather": "Météo extérieure",
           "issur_melacha": "Issour melakha",
-          "flow_enabled": "Publier le résumé Shabbat Flow en lecture seule aux utilisateurs du tableau de bord"
+          "flow_enabled": "Publier le résumé Shabbat Flow en lecture seule aux utilisateurs du tableau de bord",
+          "ksym_enabled": "Charger les horaires KSYM (Israël) et les utiliser si aucun capteur horaire n’est sélectionné"
         }
       },
       "alerts": {
@@ -157,6 +159,9 @@
       },
       "flow": {
         "name": "Résumé Shabbat Flow"
+      },
+      "ksym": {
+        "name": "KSYM"
       }
     }
   }

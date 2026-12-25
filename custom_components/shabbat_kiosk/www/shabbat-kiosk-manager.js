@@ -40,6 +40,7 @@ const LANG = {
     confirmRestore:"Run the configured restore script on this target now?",
     scriptHelp:"Select a script that opens the matching dashboard on this device. The Echo Show script can invoke your installed Alexa skill or routine.",
     scheduleHelp:"Automatic launch uses the configured candle-lighting and final Havdalah timestamps. A visible page suppresses launch retries.",
+    bridge:"Report Silk activation to the external Alexa Floorplan controller",confirmEcho:"Confirm Echo launches with a unique URL",echoHelp:"Only for scripts that forward kiosk_url and honor kiosk_retry. Retry once after 10 seconds. Scheduled launches start 30 minutes before candle lighting with a quiet fallback at 15 minutes.",focused:"Focused",confirmed:"Confirmed",pending:"Retry pending",
     browserHelp:"Open the URL on the target browser. The dashboard card must specify this target ID and profile.",
     noTargets:"No launch targets configured.", stale:"Unknown", statusNames:{
       launch_requested:"Launch requested",launch_dispatched:"Launch dispatched",launch_failed:"Launch failed",
@@ -84,6 +85,7 @@ const LANG = {
     confirmRestore:"להפעיל את סקריפט השחזור המוגדר עכשיו?",
     scriptHelp:"בחר סקריפט שפותח את לוח הבקרה המתאים במכשיר. סקריפט Echo Show יכול להפעיל מיומנות או שגרת Alexa מותקנת.",
     scheduleHelp:"הפעלה אוטומטית משתמשת בזמני הדלקת נרות והבדלה סופית. תצוגה פעילה מונעת ניסיון חוזר.",
+    bridge:"דיווח על הפעלת Silk לבקר החיצוני Alexa Floorplan",confirmEcho:"אישור פתיחת Echo באמצעות כתובת ייחודית",echoHelp:"רק לסקריפטים שמעבירים kiosk_url ומכבדים kiosk_retry. ניסיון חוזר אחד אחרי 10 שניות. הפעלה מתוזמנת 30 דקות לפני הדלקת נרות וגיבוי שקט 15 דקות לפני ההדלקה.",focused:"במיקוד",confirmed:"התקבל אישור",pending:"ממתין לניסיון חוזר",
     browserHelp:"פתח את הכתובת בדפדפן היעד. בכרטיס התצוגה יש לציין את מזהה היעד והפרופיל.",
     noTargets:"לא הוגדרו יעדים.",stale:"לא ידוע",statusNames:{
       launch_requested:"הפעלה התבקשה",launch_dispatched:"הפעלה נשלחה",launch_failed:"הפעלה נכשלה",
@@ -379,9 +381,19 @@ export class ShabbatKioskManager extends HTMLElement {
     id.disabled=Boolean(this.targetId);
     const nodes=[field(w.id,id),field(w.name,input("text",draft.label,value=>update("label",value),{maxlength:80})),
       field(w.profile,select(this.profiles.map(id=>[id,id]),draft.profile,value=>update("profile",value))),
-      field(w.type,select(this.choices(TARGET_TYPES),draft.type,value=>{draft.type=value;if(value==="browser"){draft.scheduled=false;delete draft.restore_script;}this.renderTarget();})),
+      field(w.type,select(this.choices(TARGET_TYPES),draft.type,value=>{draft.type=value;delete draft.silk_bridge;
+        if(draft.echo_confirmation){delete draft.echo_confirmation;draft.retry_seconds=120;}
+        if(value==="browser"){draft.scheduled=false;delete draft.restore_script;}this.renderTarget();})),
       field(w.url,input("text",draft.url,value=>update("url",value),{maxlength:512}))];
     if(["echo_show","script"].includes(draft.type))nodes.push(field(w.launchScript,this.selectEntity(draft.launch_script,value=>update("launch_script",value),["script"])));
+    if(draft.type==="browser")nodes.push(
+      field(w.bridge,input("checkbox",draft.silk_bridge===true,value=>update("silk_bridge",value))));
+    if(draft.type==="echo_show")nodes.push(
+      field(w.confirmEcho,input("checkbox",draft.echo_confirmation===true,value=>{
+        update("echo_confirmation",value);
+        if(!value&&draft.retry_seconds===10)draft.retry_seconds=120;
+        this.renderTarget();
+      })));
     if(draft.type==="fully_kiosk"){
       const device=input("text",draft.device_id,value=>update("device_id",value),{maxlength:32,list:"fullyDevices"});
       const datalist=node("datalist",undefined,{id:"fullyDevices"});
@@ -392,14 +404,14 @@ export class ShabbatKioskManager extends HTMLElement {
       field(w.restore,this.selectEntity(draft.restore_script,value=>update("restore_script",value),["script"])),
       field(w.auto,input("checkbox",draft.scheduled,value=>{draft.scheduled=value;this.renderTarget();})),
     );
-    if(draft.scheduled)nodes.push(
+    if(draft.scheduled&&!draft.echo_confirmation)nodes.push(
       field(w.lead,input("number",draft.lead_minutes,value=>update("lead_minutes",value),{min:0,max:180})),
       field(w.retry,input("number",draft.retry_seconds,value=>update("retry_seconds",value),{min:30,max:900})),
       field(w.attempts,input("number",draft.max_attempts,value=>update("max_attempts",value),{min:1,max:5})),
     );
     this.el("targetFields").replaceChildren(...nodes);
     this.el("targetHelp").textContent=draft.type==="browser"?w.browserHelp:["echo_show","script"].includes(draft.type)?w.scriptHelp:"";
-    this.el("scheduleHelp").textContent=draft.type==="browser"?"":w.scheduleHelp;
+    this.el("scheduleHelp").textContent=draft.type==="browser"?"":draft.echo_confirmation?w.echoHelp:w.scheduleHelp;
     const actions=[button(w.saveTarget,()=>this.saveTarget(false),{class:"primary"})];
     const saved=this.targets[this.targetId];
     if(saved){
@@ -433,7 +445,7 @@ target: ${JSON.stringify(this.targetId)}`,{dir:"ltr"}),
     else{
       const stamp=value=>value?new Date(value*1000).toLocaleString():"—";
       output.push(node("span",health.online?w.online:w.offline),
-        node("span",[health.visible&&w.visible,health.fullscreen&&w.fullscreen,health.wake_lock&&w.wake].filter(Boolean).join(" · ")||w.notReported),
+        node("span",[health.visible&&w.visible,health.focused&&w.focused,health.confirmation&&w.confirmed,health.retry_pending&&w.pending,health.fullscreen&&w.fullscreen,health.wake_lock&&w.wake].filter(Boolean).join(" · ")||w.notReported),
         node("span",w.lastSeen+" · "+stamp(health.last_seen)),
         node("span",w.request+" · "+(w.statusNames[health.status]||w.notReported)+" · "+stamp(health.last_request)));
       if(health.error)output.push(node("span",health.error));

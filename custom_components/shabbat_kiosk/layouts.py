@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from .configuration import PROFILE_PATTERN
 from .const import LANGUAGES
+from .echo import QUICK_RETRY
 
 DEFAULT_WIDGETS = [
     {"type": "times", "width": "full"},
@@ -227,16 +228,26 @@ def target(raw, profiles):
     if not isinstance(raw, dict):
         raise ValueError("Target must be an object")
     kind = choice(raw.get("type"), TARGET_TYPES)
+    bridge = boolean(raw.get("silk_bridge", False))
+    confirmed = boolean(raw.get("echo_confirmation", False))
+    if (bridge and kind != "browser") or (confirmed and kind != "echo_show"):
+        raise ValueError("Choose a single compatible Echo launch owner")
     result = {
         "label": text(raw.get("label", ""), 80, required=True),
         "profile": choice(raw.get("profile"), set(profiles)),
         "type": kind,
         "url": display_url(raw.get("url")),
         "scheduled": boolean(raw.get("scheduled", False)),
-        "lead_minutes": integer(raw.get("lead_minutes", 15), 0, 180),
-        "retry_seconds": integer(raw.get("retry_seconds", 120), 30, 900),
-        "max_attempts": integer(raw.get("max_attempts", 3), 1, 5),
+        "lead_minutes": 30 if confirmed else integer(raw.get("lead_minutes", 15), 0, 180),
+        "retry_seconds": QUICK_RETRY if confirmed else integer(raw.get("retry_seconds", 120), 30, 900),
+        "max_attempts": 3 if confirmed else integer(raw.get("max_attempts", 3), 1, 5),
     }
+    if bridge:
+        result["silk_bridge"] = True
+    if confirmed:
+        if any(key.casefold() == "kiosk_launch" for key, _ in parse_qsl(urlsplit(result["url"]).query, keep_blank_values=True)):
+            raise ValueError("Launch IDs are generated per request")
+        result["echo_confirmation"] = True
     if kind in {"script", "echo_show"}:
         result["launch_script"] = entity_id(raw.get("launch_script"), {"script"})
     if kind == "fully_kiosk":
@@ -284,6 +295,7 @@ def valid_progress(progress):
         and 0 < end-start <= 7*86400
         and type(progress.get("attempts")) is int and 0 <= progress["attempts"] <= 5
         and (last is None or type(last) in {int, float} and isfinite(last))
+        and all(type(progress.get(slot, False)) is bool for slot in ("initial", "fallback"))
         and type(progress.get("launched")) is bool
         and type(progress.get("restore_attempted")) is bool
     )

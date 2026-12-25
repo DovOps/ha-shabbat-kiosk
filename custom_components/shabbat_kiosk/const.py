@@ -32,6 +32,7 @@ DEFAULTS = {
     "countdown_duration_seconds": 8,
     "profiles": "default",
     "flow_enabled": False,
+    "ksym_enabled": False,
     "oref_enabled": False,
     "home_areas": "",
     "amber_backoff_minutes": DEFAULT_BACKOFF,

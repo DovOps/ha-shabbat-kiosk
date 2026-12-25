@@ -5,9 +5,13 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import callback
 
+from .ksym_sensor import KSYMSensor
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
     manager = entry.runtime_data
+    if manager.settings["ksym_enabled"]:
+        async_add_entities([KSYMSensor(manager)])
     async_add_entities([
         KioskSensor(manager, "settings", "mdi:tune"),
         KioskSensor(manager, "oref_home", "mdi:shield-alert-outline"),

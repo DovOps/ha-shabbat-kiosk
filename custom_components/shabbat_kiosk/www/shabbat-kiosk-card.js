@@ -261,7 +261,9 @@ export class ShabbatKioskDisplay extends HTMLElement {
     };
     this.onFullscreen = () => this.sendHeartbeat(true);
     document.addEventListener("visibilitychange", this.onVisibility);
-    document.addEventListener("fullscreenchange", this.onFullscreen);
+    document.addEventListener("fullscreenchange",this.onFullscreen);
+    window.addEventListener("focus",this.onFullscreen);
+    window.addEventListener("blur",this.onFullscreen);
   }
 
   disconnectedCallback() {
@@ -269,7 +271,11 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.timer = null;
     document.removeEventListener("visibilitychange",this.onVisibility);
     document.removeEventListener("fullscreenchange",this.onFullscreen);
+    window.removeEventListener("focus",this.onFullscreen);
+    window.removeEventListener("blur",this.onFullscreen);
+    this.probeKey=null;
     this.activated = false;
+    this.stopKeepAlive();
     this.wakeLock?.release().catch(()=>{});
     this.sendHeartbeat(true,false);
   }
@@ -401,15 +407,46 @@ export class ShabbatKioskDisplay extends HTMLElement {
     if (!this.targetConfig || !canChangeTheme(this.state("issur_melacha"),this.connected)) return;
     if (this.activated || this.fullscreen) {
       this.activated=false;
+      this.stopKeepAlive();
       await this.wakeLock?.release().catch(()=>{});
       if(this.fullscreen)try { await document.exitFullscreen(); } catch {}
     } else {
       this.activated=true;
+      // Older Silk builds lack the screen wake lock API. Only start the
+      // opt-in compatibility fallback from the user's activation gesture.
+      if(this.silkBridge && !navigator.wakeLock?.request)this.startKeepAlive();
       try { await this.requestFullscreen?.(); } catch {}
       await this.acquireWakeLock();
     }
     this.sendHeartbeat(true);
     this.update();
+  }
+
+  get silkBridge() {
+    return this.targetConfig?.type==="browser" && this.targetConfig.silk_bridge && /Silk\//i.test(navigator.userAgent);
+  }
+
+  startKeepAlive() {
+    // A one-second silent mono PCM loop, local to the activated Silk page.
+    this.stopKeepAlive();
+    const buffer=new ArrayBuffer(44+8000), view=new DataView(buffer);
+    const text=(offset,value)=>[...value].forEach((c,i)=>view.setUint8(offset+i,c.charCodeAt(0)));
+    text(0,"RIFF"); text(8,"WAVEfmt "); text(36,"data");
+    for(const [offset,value] of [[4,8036],[16,16],[24,8000],[28,8000],[40,8000]])view.setUint32(offset,value,true);
+    for(const [offset,value] of [[20,1],[22,1],[32,1],[34,8]])view.setUint16(offset,value,true);
+    new Uint8Array(buffer,44).fill(128);
+    this.keepAlive=new Audio(URL.createObjectURL(new Blob([buffer],{type:"audio/wav"})));
+    this.keepAlive.loop=true;
+    this.keepAlive.onplaying=this.keepAlive.onpause=()=>this.sendHeartbeat(true);
+    this.keepAlive.play().catch(()=>{});
+  }
+
+  stopKeepAlive() {
+    if(!this.keepAlive)return;
+    this.keepAlive.onplaying=this.keepAlive.onpause=null;
+    this.keepAlive.pause();
+    URL.revokeObjectURL(this.keepAlive.src);
+    this.keepAlive=null;
   }
 
   async acquireWakeLock() {
@@ -431,12 +468,41 @@ export class ShabbatKioskDisplay extends HTMLElement {
   }
 
   sendHeartbeat(force=false, visible=this.pageVisible) {
-    if (!this.targetConfig || !this.connected || !this._hass?.callService || !force && Date.now()-this.lastHeartbeat < 30000) return;
-    this.lastHeartbeat=Date.now();
+    const target=this.targetConfig;
+    if(!target || !this.connected || !this._hass?.callService){
+      this.probeKey=null;
+      if(this.keepAlive)this.stopKeepAlive();
+      return;
+    }
+    const bridge=this.silkBridge;
+    if(!bridge&&this.keepAlive)this.stopKeepAlive();
+    const echo=bridge||target.echo_confirmation;
+    const id=echo?new URLSearchParams(location.search).get("kiosk_launch"):null;
+    const launchId=/^[a-zA-Z0-9_-]{1,64}$/.test(id||"")?id:null;
+    const now=Date.now(), key=JSON.stringify([this.rawConfig.target,this.config.profile,bridge,launchId]);
+    if(key!==this.probeKey){
+      this.probeKey=key;
+      this.probeUntil=launchId?now+20000:0;
+      force=true;
+    }
+    // The normal one-second display tick drives the short probe window.
+    const interval=now<=this.probeUntil?2000:echo?20000:30000;
+    if(!force && now-this.lastHeartbeat<interval)return;
+    this.lastHeartbeat=now;
+    const focused=visible&&document.hasFocus();
+    const fullscreen=visible&&this.fullscreen;
+    const wake=visible&&Boolean(this.wakeLock&&!this.wakeLock.released);
     this._hass.callService("shabbat_kiosk","heartbeat",{
-      target_id:this.rawConfig.target,profile:this.config.profile,visible,
-      fullscreen:visible&&this.fullscreen,wake_lock:visible&&Boolean(this.wakeLock&&!this.wakeLock.released),
+      target_id:this.rawConfig.target,profile:this.config.profile,visible,focused,
+      fullscreen,wake_lock:wake,...(launchId?{launch_id:launchId}:{}),
     }).catch(()=>{});
+    if(bridge && this._hass.callApi){
+      const audio=this.keepAlive;
+      const active=fullscreen&&Boolean(wake||(audio&&!audio.paused&&!audio.ended&&!audio.error));
+      this._hass.callApi("POST","alexa_floorplan/activation",{
+        launch_id:launchId,visible,focused,active,
+      }).catch(()=>{});
+    }
   }
 
   renderWidgets(now) {

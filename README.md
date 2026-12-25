@@ -14,7 +14,8 @@ display launch targets. The display manager supports browser, Echo Show,
 generic HA script and Fully Kiosk Browser targets, with an opt-in
 observance schedule and independent target health, optional read-only Shabbat
 Flow summary, dated synagogue schedules, state-aware blueprint widgets and
-six selectable display languages. Version 0.5.0-dev.1 adds a guided
+six selectable display languages. Version 0.6.0-dev.1 adds optional KSYM
+retrieval and Echo launch confirmation. The project also includes a guided
 administrator setup panel, configuration backup and restore, reproducible
 HACS packaging and a public project microsite. Physical display acceptance
 and publication of a versioned release remain follow-on work.
@@ -25,10 +26,12 @@ and publication of a versioned release remain follow-on work.
 - [HA integration and Oref simulator](specs/002-ha-integration-simulator/spec.md)
 - [Widgets and launch targets](specs/003-widgets-launch-targets/spec.md)
 - [Optional content providers and languages](specs/004-optional-content-providers/spec.md)
-- [Current milestone specification](specs/005-onboarding-release-site/spec.md)
-- [Implementation plan](specs/005-onboarding-release-site/plan.md)
-- [Task status](specs/005-onboarding-release-site/tasks.md)
-- [Verification record](specs/005-onboarding-release-site/verification.md)
+- [Guided setup, backups and packaging](specs/005-onboarding-release-site/spec.md)
+- [Published times](specs/006-published-times/spec.md)
+- [Current milestone specification](specs/007-ksym-echo-confirmation/spec.md)
+- [Implementation plan](specs/007-ksym-echo-confirmation/plan.md)
+- [Task status](specs/007-ksym-echo-confirmation/tasks.md)
+- [Verification record](specs/007-ksym-echo-confirmation/verification.md)
 
 ## Install a development build
 
@@ -166,6 +169,31 @@ publishes a bounded `sensor.shabbat_kiosk_flow` summary, and has no planner
 or execution actions. It uses the plan's labels with language fallback,
 and does not determine candle-lighting or launch times.
 
+### KSYM weekly timetable
+
+1. In **Shabbat Kiosk → Integration settings → Configure**, enable **Fetch
+   KSYM weekly times**. This optional setting makes a read-only request from
+   HA to the [public KSYM timetable](https://ksym.org.il/en/zmanim). It defaults
+   to off. No Alexa component, browser credential or template sensor is needed.
+2. Set the display timezone to `Asia/Jerusalem` or inherit that HA timezone.
+   Keep both calculated timestamp entities. Leave **Official published
+   times** empty to use KSYM automatically. An explicitly selected sensor
+   wins. The display uses a matching pair for time tiles and countdown only.
+3. For service times add **Synagogue schedule → Entity attribute** in Display
+   manager. Choose the KSYM sensor (normally `sensor.shabbat_kiosk_ksym`)
+   and keep the `rows` and `published_at` attributes. Choose enough days
+   to include the coming Shabbat. The widget uses the dated English and
+   Hebrew labels from the first published Shabbat section.
+
+The sensor fetches at startup, then checks for a refresh every minute.
+It fetches every 30 minutes for a current week, every 10 minutes for a
+different week, a failed read or a missing Havdalah reference. Opening
+multiple dashboards shares the same sensor. Use HA's **Update entity** on
+that sensor for an immediate refresh. The provider depends on the site's
+table format. Missing or duplicate official rows, invalid publication
+dates and network errors flag failed retrieval. Stale and failed rows
+are withheld. Wrong-week dates remain available for the warning banner.
+
 ### Official published times
 
 In **Shabbat Kiosk → Integration settings → Configure**, select the optional
@@ -188,8 +216,7 @@ warning shows the supplied and expected dates. On failure the display falls
 back to both reference values together. It rejects unavailable sensors,
 invalid or ambiguous hours, values over three hours from their references,
 and periods other than a Friday–Saturday pair. The provider should set
-`fetch_failed: true` on refresh failure. The integration reads local HA
-state and leaves source retrieval to the selected provider.
+`fetch_failed: true` on refresh failure. External timetable sensors manage their own retrieval.
 
 Scheduled launches, observance locks and plan execution continue to use
 their own configured inputs. The synagogue schedule widget is independent.
@@ -328,9 +355,55 @@ the target reports a visible page. Before observance, use the on-screen
 activation button if supported. Physical device firmware, login persistence,
 fullscreen and wake-lock endurance require separate acceptance testing.
 
+### Echo launch confirmation
+
+Choose **one** owner for a physical screen. Both options default off.
+Use a target view with its own target ID. Keep test browsers on a separate
+target or use the profile-only view.
+
+**Existing Alexa Floorplan launcher** — Choose a **Browser** target and
+check **Report Silk activation to the external Alexa Floorplan controller**
+(`silk_bridge`). Keep the existing controller, its dashboard URL, login,
+scripts, preparation, retry timer and schedule. No new action is sent to
+the Echo. Enable this option only with a compatible controller on this HA
+instance. Its authenticated `alexa_floorplan/activation` endpoint receives
+`launch_id` from the `kiosk_launch` query parameter, plus observed `visible`,
+`focused` and `active` flags. Only Silk sends that extra report. Activation
+requires fullscreen plus a held wake lock or playing silent keep-alive.
+On Silk without the wake lock API, tapping activation starts a local silent
+loop. Deactivating or removing the card releases it. Confirm actual screen
+retention and interaction with other media on the device before migration.
+
+**Standalone owner** — Choose **Amazon Echo Show**, select the launch script
+and check **Confirm Echo launches with a unique URL** (`echo_confirmation`).
+Configure the Issur Melacha entity. The integration waits for the script to
+finish and passes the ordinary variables plus `kiosk_launch_id` and
+`kiosk_retry`. Each new request appends `kiosk_launch` to `kiosk_url`.
+The script and skill must forward this URL intact and skip speech and
+preparation when `kiosk_retry` is true. A fixed-URL skill cannot acknowledge
+this mode. Keep such scripts on the standard behavior or the external
+controller path above.
+
+- The display reports immediately, on focus and visibility changes, about
+  every two seconds for the first 20 seconds of a launch, then every
+  20 seconds. Target health distinguishes focus, confirmation and pending retry.
+- A manual request accepts matching activation or focus within the last
+  six seconds at the ten-second check. A scheduled request also accepts
+  matching visibility. If unconfirmed after ten seconds, one quiet retry
+  reuses the request ID. A script dispatch alone cannot confirm a launch.
+- Enabling the schedule selects fixed slots at 30 and 15 minutes before
+  calculated candle lighting. The first slot supports the quick retry.
+  The second is a single quiet fallback if the page is missing. A late
+  start uses the remaining slot. Slots persist across reloads. The quick
+  timer is cancelled on reload or target changes. An optional restore
+  script can run within 15 minutes after the final end.
+- Launching requires Issur Melacha to be off and, if Oref is enabled, a
+  healthy, clear HOME status. Scheduled attempts stop at candle lighting.
+  The integration does not generate greetings or modify voice automations.
+
 ### Scheduled launch and restoration
 
-Schedules default to disabled. For an action-capable target, enable its
+Schedules default to disabled. For standard action-capable targets, enable the
 schedule and choose a lead time (0–180 minutes), retry interval (30–900
 seconds) and maximum attempts (1–5). The integration uses the configured
 candle-lighting and **final** Havdalah timestamp entities, with explicit
@@ -431,7 +504,7 @@ for the managed persistent controller and simulator.
 From the repository root, build the reproducible integration archive and
 check its checksum.
 
-    python3 scripts/package_release.py --tag v0.5.0-dev.1
+    python3 scripts/package_release.py --tag v0.6.0-dev.1
     (cd dist && shasum -a 256 -c shabbat_kiosk.zip.sha256)
 
 The archive contains the complete integration at its root. The automated

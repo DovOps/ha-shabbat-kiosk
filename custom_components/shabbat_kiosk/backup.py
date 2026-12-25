@@ -45,7 +45,7 @@ def normalize_settings(raw):
         "home_areas": text(values["home_areas"], 16000),
         "audio_mode": choice(values["audio_mode"], {"none", "tts", "alexa_media"}),
     }
-    for key in ("seconds", "hour12", "countdown_enabled", "flow_enabled", "oref_enabled"):
+    for key in ("seconds", "hour12", "countdown_enabled", "flow_enabled", "ksym_enabled", "oref_enabled"):
         result[key] = boolean(values[key])
     for key, minimum, maximum in (
         ("countdown_lead_minutes", 1, 1440),
@@ -152,6 +152,7 @@ def review_import(hass, raw, enable_schedules, current):
         "paused_schedules": 0 if enable_schedules else scheduled,
         "enabled_schedules": scheduled if enable_schedules else 0,
         "flow_enabled": backup["settings"]["flow_enabled"],
+        "ksym_enabled": backup["settings"]["ksym_enabled"],
         "oref_enabled": backup["settings"]["oref_enabled"],
         "missing_entities": missing,
         "unavailable_entities": unavailable,

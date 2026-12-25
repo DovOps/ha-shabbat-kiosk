@@ -59,6 +59,8 @@ HEARTBEAT_SCHEMA = vol.Schema({
     vol.Required("visible"): cv.boolean,
     vol.Required("fullscreen"): cv.boolean,
     vol.Required("wake_lock"): cv.boolean,
+    vol.Optional("focused", default=False): cv.boolean,
+    vol.Optional("launch_id"): vol.All(cv.string, vol.Match(r"^[a-zA-Z0-9_-]{1,64}$")),
 })
 
 

@@ -1,6 +1,6 @@
 # Shabbat Kiosk product specification
 
-**Status** — Standalone HA setup, persistent Oref controller, administrator simulator, managed profile widgets, launch target lifecycle, optional Shabbat Flow, synagogue schedule and blueprint widgets, six selectable locales, guided dashboard setup, configuration backup and restore, reproducible HACS packaging and a project microsite implemented in development. See the [current milestone](../specs/005-onboarding-release-site/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
+**Status** — Standalone HA setup, persistent Oref controller, administrator simulator, managed profile widgets, launch target lifecycle, optional Shabbat Flow, synagogue schedule and blueprint widgets, six selectable locales, guided dashboard setup, configuration backup and restore, reproducible HACS packaging and a project microsite implemented in development. See the [current milestone](../specs/007-ksym-echo-confirmation/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
 
 ## 1. Purpose and architecture
 
@@ -33,6 +33,7 @@ levels](#7-verification-and-migration).
 | SK-01 | Install independently and expose an authenticated HA kiosk view or documented Lovelace card with stable URL; guided setup and preview are the target workflow. |
 | SK-02 | Configure by entity selection and location/convention. Support Israel/diaspora dates, timezone, candle lighting, Havdalah, contiguous Shabbat/Yom Tov and daylight-saving boundaries. |
 | SK-02a | A selected published timetable supplies a matching Friday/Saturday pair for display and countdown. Clearly identify both dates on wrong-week fallback. See [published times](../specs/006-published-times/spec.md). |
+| SK-02b | Optional KSYM retrieval supplies dated service rows and the published display pair. Refresh every 30 minutes while current, 10 minutes otherwise. Suppress stale rows and keep observance scheduling independent. |
 | SK-03 | Named display profiles with widget layout, font scale, light/dark theme, language, display size and target selection. Allow shared and target-specific preferences. |
 | SK-04 | Configure, add/remove, reorder and size widgets in an admin editor. Optional sources give useful unavailable feedback; empty optional widgets can be hidden. |
 | SK-05 | Keep displays readable and mostly noninteractive while the configured Issur Melacha state is active or unavailable. Theme controls are gated; real alerts and periodic display information continue. Provide pre-observance activation when required. |
@@ -68,6 +69,7 @@ where necessary. All public fixtures use fictional layouts and entities.
 | SK-07 | Manual launch, scheduled pre-candle-lighting launch with per-target offsets, continuous observance, optional restoration at final Havdalah, bounded retries, restart recovery and protection against duplicate launches for an already active page. |
 | SK-08 | Track launch requested, page visible, fullscreen/keep-alive, last seen and unavailable independently per target. Explicit administrator test launch. One failing device must leave other targets usable. |
 | SK-09 | Echo Show reference sequence: prepare target, open kiosk, pre-observance fullscreen activation if browser requires a gesture, and quiet retry only if missing. Optional voice/volume/DND preparation is configured separately from display launch. |
+| SK-09a | An opt-in Silk browser bridge reports activation to an external owner. Alternatively a URL-aware Echo script receives a unique launch ID, one quiet retry after ten seconds if unconfirmed and a separate T−15 fallback for scheduled launches. See [confirmation contracts](../specs/007-ksym-echo-confirmation/contracts/interfaces.md). |
 | SK-10 | Expose target health and a read-only Shabbat Flow adapter. Coordinate schedules when other integrations manage the same display. |
 
 Device compatibility and endurance over a complete observance must be

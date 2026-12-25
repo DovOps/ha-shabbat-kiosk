@@ -27,7 +27,7 @@ try{
   assert.equal(await page.title(),"Shabbat Kiosk – Home Assistant");
   await page.locator(".hero-screen img").evaluate(img=>img.decode());
   assert.equal(await page.locator(".hero-screen img").evaluate(img=>img.naturalWidth),1178);
-  assert((await page.locator(".version").textContent()).includes("0.5.0-dev.1"));
+  assert((await page.locator(".version").textContent()).includes("0.6.0-dev.1"));
   assert((await page.getByRole("link",{name:"Add custom repository in HACS"}).getAttribute("href")).includes("owner=DovOps"));
   assert(await page.getByRole("heading",{name:"Configure each display."}).isVisible());
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

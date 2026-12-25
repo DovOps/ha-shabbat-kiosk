@@ -235,7 +235,7 @@ export class ShabbatKioskSetupPanel extends HTMLElement {
     const rows=[
       [w.previous,r.replaces_profiles.join(", ")+" · "+r.replaces_layouts+" "+w.layouts+" · "+r.replaces_targets+" "+w.targets],
       [w.profiles,r.profiles.join(", ")],[w.layouts,r.layouts],[w.targets,r.targets],
-      [w.paused,r.paused_schedules],[w.enabled,r.enabled_schedules],[w.flow,r.flow_enabled?w.on:w.off],[w.oref,r.oref_enabled?w.on:w.off],
+      [w.paused,r.paused_schedules],[w.enabled,r.enabled_schedules],["KSYM",r.ksym_enabled?w.on:w.off],[w.flow,r.flow_enabled?w.on:w.off],[w.oref,r.oref_enabled?w.on:w.off],
       [w.missing,r.missing_entities.join(", ")||"—"],[w.offline,r.unavailable_entities.join(", ")||"—"],[w.devices,r.missing_devices.join(", ")||"—"],
     ];
     for(const [label,value] of rows){

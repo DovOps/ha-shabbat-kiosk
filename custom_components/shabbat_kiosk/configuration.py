@@ -50,6 +50,8 @@ def validate_alerts(values):
 def display_config(settings, ids):
     """Published, non-sensitive defaults consumed by the Lovelace card."""
     entities = {key: settings[key] for key in DISPLAY_ENTITIES if settings.get(key)}
+    if settings["ksym_enabled"] and ids.get("ksym"):
+        entities.setdefault("published_times", ids["ksym"])
     if settings["oref_enabled"]:
         for key in ("home_alert", "all_alert"):
             if settings.get(key):

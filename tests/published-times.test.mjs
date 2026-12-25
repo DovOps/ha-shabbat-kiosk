@@ -30,3 +30,8 @@ test("DST gap and repeated local hour are rejected",()=>{
     assert.equal(result.status,"unavailable");
   }
 });
+test("KSYM wall times apply only in the source timezone",()=>{
+  const data={...source,source_timezone:"Asia/Jerusalem"};
+  assert.equal(select(data).status,"unavailable");
+  assert.equal(publishedTimes(candle,end,data,"Asia/Jerusalem",candle-60000).status,"published");
+});

@@ -9,17 +9,19 @@ from uuid import uuid4
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
 from .backup import make_backup, normalize_settings, review_import, REVISION_KEY
 from .configuration import effective_settings, lines
 from .const import DOMAIN, MAX_TARGETS
-from .layouts import identifier, layout, next_action, target, valid_progress, window
+from .echo import EchoRequest, FALLBACK_LEAD, QUICK_RETRY
+from .layouts import identifier, layout, next_action, target, timestamp, valid_progress, window
 
 _LOGGER = logging.getLogger(__name__)
 HEARTBEAT_TTL = 90
 STARTUP_GRACE = 45
+TARGET_IDENTITY = ("profile", "type", "url", "launch_script", "device_id", "silk_bridge", "echo_confirmation")
 
 
 def store_key(entry_id):
@@ -36,6 +38,7 @@ class DisplayManager:
         self.progress = {}
         self.outcomes = {}
         self.heartbeats = {}
+        self.requests = {}
         self.lock = asyncio.Lock()
         self.timer = None
         self.started_at = time()
@@ -89,7 +92,9 @@ class DisplayManager:
         if self.timer:
             self.timer()
         async with self.lock:
-            pass
+            for request in self.requests.values():
+                request.cancel()
+            self.requests.clear()
 
     async def _save(self):
         if not self.storage_healthy:
@@ -150,10 +155,9 @@ class DisplayManager:
             revision = uuid4().hex
             recovery = {"revision": revision, "settings": backup["settings"]}
             # Keep local run state only for targets whose dispatch identity is unchanged.
-            identity = ("profile", "type", "url", "launch_script", "device_id")
             retained = {
                 key for key, config in backup["targets"].items()
-                if key in self.targets and all(self.targets[key].get(field) == config.get(field) for field in identity)
+                if key in self.targets and all(self.targets[key].get(field) == config.get(field) for field in TARGET_IDENTITY)
             }
             progress = {key: dict(value) for key, value in self.progress.items() if key in retained}
             for key, value in progress.items():
@@ -217,8 +221,7 @@ class DisplayManager:
                     raise HomeAssistantError("Maximum display targets reached")
                 self.targets[target_id] = target(raw, self.profiles)
             current = self.targets.get(target_id)
-            identity = ("profile", "type", "url", "launch_script", "device_id")
-            if previous is None or current is None or any(previous.get(key) != current.get(key) for key in identity):
+            if previous is None or current is None or any(previous.get(key) != current.get(key) for key in TARGET_IDENTITY):
                 self.progress.pop(target_id, None)
                 self.outcomes.pop(target_id, None)
                 self.heartbeats.pop(target_id, None)
@@ -230,6 +233,8 @@ class DisplayManager:
                 self.targets, self.progress, self.outcomes, self.heartbeats = saved
                 self.controller.notify()
                 raise
+            if previous != current:
+                self._cancel_request(target_id)
             self.controller.notify()
 
     def _visible(self, target_id, now):
@@ -244,13 +249,26 @@ class DisplayManager:
         config = self._target(call.data["target_id"])
         if config["profile"] != call.data["profile"]:
             raise HomeAssistantError("Display profile does not match target")
+        target_id = call.data["target_id"]
+        now = time()
+        request = self.requests.get(target_id)
+        if request and call.data.get("launch_id") != request.launch_id:
+            # Do not let another tab acknowledge a request or mask its fallback.
+            if (now - self.outcomes[target_id]["last_request"] < HEARTBEAT_TTL
+                    or request.scheduled and request.deadline and now < request.deadline):
+                return
+            self._cancel_request(target_id)
+            request = None
         visible = call.data["visible"]
-        self.heartbeats[call.data["target_id"]] = {
+        self.heartbeats[target_id] = {
             "visible": visible,
+            "focused": visible and call.data.get("focused", False),
             "fullscreen": visible and call.data["fullscreen"],
             "wake_lock": visible and call.data["wake_lock"],
-            "last_seen": time(),
+            "last_seen": now,
         }
+        if request:
+            request.observe(self.heartbeats[target_id], now)
         self.controller.notify()
 
     @callback
@@ -261,11 +279,15 @@ class DisplayManager:
             if config["profile"] not in self.profiles:
                 continue
             heartbeat = self.heartbeats.get(target_id, {})
+            request = self.requests.get(target_id)
             fresh = bool(heartbeat and 0 <= now - heartbeat["last_seen"] <= HEARTBEAT_TTL)
             result[target_id] = {
                 **self.outcomes.get(target_id, {}),
                 "last_seen": heartbeat.get("last_seen"),
                 "online": fresh,
+                "focused": fresh and heartbeat.get("focused", False),
+                "confirmation": request.confirmation if request and fresh else None,
+                "retry_pending": bool(request and request.cancel_timer),
                 "visible": fresh and heartbeat.get("visible", False),
                 "fullscreen": fresh and heartbeat.get("fullscreen", False),
                 "wake_lock": fresh and heartbeat.get("wake_lock", False),
@@ -273,7 +295,7 @@ class DisplayManager:
             }
         return result
 
-    async def _dispatch(self, target_id, config, action, now, context=None, progress=None):
+    async def _dispatch(self, target_id, config, action, now, context=None, progress=None, request=None, retry=False):
         """Record dispatch intent before service call; failure remains visible."""
         self.outcomes[target_id] = {"status": f"{action}_requested", "last_request": now}
         await self._save()
@@ -288,7 +310,9 @@ class DisplayManager:
                 self.outcomes[target_id]["status"] = "open_manually"
                 return
             elif config["type"] in {"echo_show", "script"}:
-                await self._script(config["launch_script"], target_id, config, context)
+                if request and (not self._permitted() or (request.deadline is not None and time() >= request.deadline)):
+                    raise HomeAssistantError("Echo launch blocked")
+                await self._script(config["launch_script"], target_id, config, context, request, retry)
             else:
                 if not self.hass.services.has_service("fully_kiosk", "load_url"):
                     raise HomeAssistantError("Fully Kiosk action unavailable")
@@ -307,23 +331,98 @@ class DisplayManager:
             await self._save()
             self.controller.notify()
 
-    async def _script(self, script, target_id, config, context):
+    async def _script(self, script, target_id, config, context, request=None, retry=False):
         state = self.hass.states.get(script)
         if not state or state.state != "off" or not self.hass.services.has_service("script", "turn_on"):
             raise HomeAssistantError("Selected script is unavailable or already running")
-        await asyncio.wait_for(self.hass.services.async_call("script", "turn_on", {
-            "entity_id": script,
-            "variables": {"kiosk_url": config["url"], "kiosk_profile": config["profile"],
-                          "kiosk_target": target_id},
-        }, blocking=True, context=context), timeout=20)
+        variables = {"kiosk_url": config["url"], "kiosk_profile": config["profile"], "kiosk_target": target_id}
+        if request:
+            # Direct script service waits for completion. script.turn_on only queues it.
+            variables.update(request.variables(config["url"], retry))
+            service, data = script.split(".", 1)[1], variables
+        else:
+            service, data = "turn_on", {"entity_id": script, "variables": variables}
+        await asyncio.wait_for(self.hass.services.async_call(
+            "script", service, data, blocking=True, context=context,
+        ), timeout=20)
 
     async def async_action(self, target_id, action, context):
         async with self.lock:
             self._available()
             config = self._target(target_id)
             if action == "launch" and self._visible(target_id, time()):
-                raise HomeAssistantError("Target is already reporting a visible page")
+                latest = self.heartbeats[target_id]
+                if (not config.get("echo_confirmation") or latest.get("focused")
+                        or latest["fullscreen"] and latest["wake_lock"]):
+                    raise HomeAssistantError("Target is already reporting a visible page")
+            if config.get("echo_confirmation"):
+                if not self._permitted():
+                    raise HomeAssistantError("Check the observance and HOME status before launching")
+                if action == "launch":
+                    return await self._launch_echo(target_id, config, time(), context)
+                self._cancel_request(target_id)
             await self._dispatch(target_id, config, action, time(), context)
+
+    def _permitted(self):
+        return (not self.closed and not self.import_pending and self.storage_healthy
+                and self._state("issur_melacha") == "off"
+                and (not self.controller.settings["oref_enabled"] or self.controller.safe_to_share))
+
+    def _cancel_request(self, target_id):
+        if request := self.requests.pop(target_id, None):
+            request.cancel()
+
+    async def _launch_echo(self, target_id, config, now, context=None, progress=None, fallback=False):
+        self._cancel_request(target_id)
+        self.heartbeats.pop(target_id, None)
+        deadline = progress["start"] if progress else timestamp(self._state("candle_lighting"))
+        request = EchoRequest(progress is not None, deadline if deadline and deadline > now else None)
+        self.requests[target_id] = request
+        await self._dispatch(target_id, config, "launch", now, context, progress, request, fallback)
+        if fallback or request.confirmation or not self._permitted():
+            return
+
+        async def retry(_when):
+            async with self.lock:
+                if self.requests.get(target_id) is not request:
+                    return
+                request.cancel_timer = None
+                at = time()
+                if (request.confirmed(at) or not self._permitted()
+                    or request.deadline is not None and at >= request.deadline):
+                    self.controller.notify()
+                    return
+                if progress is not None:
+                    progress["attempts"] += 1
+                    progress["last_attempt"] = at
+                request.retried = True
+                try:
+                    await self._dispatch(target_id, config, "launch", at, context, progress, request, True)
+                except HomeAssistantError:
+                    _LOGGER.warning("Echo retry failed for %s", target_id)
+
+        request.cancel_timer = async_call_later(self.hass, QUICK_RETRY, retry)
+        self.controller.notify()
+
+    async def _echo_slot(self, target_id, config, progress, now):
+        remaining = progress["start"] - now
+        if not 0 < remaining <= 1800 or not self._permitted():
+            return
+        fallback = remaining <= FALLBACK_LEAD
+        slot = "fallback" if fallback else "initial"
+        if progress.get(slot):
+            return
+        progress[slot] = True
+        pending = self.requests.get(target_id)
+        last = self.outcomes.get(target_id, {}).get("last_request")
+        if self._visible(target_id, now) or (pending and pending.cancel_timer) or (
+            last is not None and 0 <= now - last < QUICK_RETRY
+        ):
+            await self._save()
+            return
+        progress["attempts"] += 1
+        progress["last_attempt"] = now
+        await self._launch_echo(target_id, config, now, progress=progress, fallback=fallback)
 
     async def _periodic(self, _now):
         # Allow connected browsers to report again after any entry/core reload.
@@ -356,9 +455,13 @@ class DisplayManager:
         if progress:
             action = next_action(progress, config, now, self._visible(target_id, now))
             if action == "restore":
-                progress["restore_attempted"] = True
-                await self._dispatch(target_id, config, action, now)
-                return
+                if not config.get("echo_confirmation") or now - progress["end"] <= 900:
+                    if config.get("echo_confirmation") and not self._permitted():
+                        return
+                    self._cancel_request(target_id)
+                    progress["restore_attempted"] = True
+                    await self._dispatch(target_id, config, action, now)
+                    return
             if now >= progress["end"]:
                 progress = None
         if progress is None:
@@ -368,6 +471,8 @@ class DisplayManager:
                 return
             self.progress[target_id] = progress = candidate
             await self._save()
+        if config.get("echo_confirmation"):
+            return await self._echo_slot(target_id, config, progress, now)
         recent_request = self.outcomes.get(target_id, {})
         if recent_request.get("status") in {"launch_requested", "launch_dispatched", "launch_failed"}:
             last = recent_request.get("last_request")

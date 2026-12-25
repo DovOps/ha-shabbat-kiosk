@@ -124,3 +124,11 @@ heartbeat:
       required: true
       selector:
         boolean:
+    focused:
+      required: false
+      selector:
+        boolean:
+    launch_id:
+      required: false
+      selector:
+        text:
