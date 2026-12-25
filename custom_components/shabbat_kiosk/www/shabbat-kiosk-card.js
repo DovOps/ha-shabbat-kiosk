@@ -3,6 +3,7 @@ import {
   entityOf, usefulState, formatTime, formatDate, selectPresentation, resolveDisplayConfig, planStatus, safeImageUrl,
 } from "./kiosk-core.mjs";
 import {TIME_SOURCES, selectedLanguage, rtl, localizedWords, weatherText} from "./localization.mjs";
+import {disposeFloorplan} from "./floorplan.mjs";
 import {isContentWidget, createContentWidget, renderContentWidget} from "./content-widgets.mjs";
 import "./shabbat-kiosk-admin.js";
 import "./shabbat-kiosk-manager.js";
@@ -149,7 +150,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
         .content-status{font-size:calc(clamp(15px,1.8vw,26px)*var(--font-scale,1));font-weight:650;overflow-wrap:anywhere}
         [data-content-state="active"] .content-status{color:var(--success)}
         [data-content-state="inactive"] .content-status{color:var(--neutral)}
-        [data-content-state="stale"] .content-status,[data-content-state="unavailable"] .content-status{color:var(--warning)}
+        [data-content-state="unsupported"] .content-status,[data-content-state="stale"] .content-status,[data-content-state="unavailable"] .content-status{color:var(--warning)}
         .flow-next{font-size:calc(clamp(14px,1.5vw,22px)*var(--font-scale,1));font-weight:600;overflow-wrap:anywhere}
         .schedule-list{display:grid;gap:6px}
         .schedule-row{display:grid;grid-template-columns:minmax(105px,.85fr) minmax(0,1.15fr);align-items:baseline;gap:10px;padding:8px 10px;background:var(--tile);border-radius:7px}
@@ -267,6 +268,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
   }
 
   disconnectedCallback() {
+    for(const view of this.widgetNodes||[])disposeFloorplan(view);
     clearInterval(this.timer);
     this.timer = null;
     document.removeEventListener("visibilitychange",this.onVisibility);
@@ -509,6 +511,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     const widgets=this.config.widgets||[];
     const signature=JSON.stringify(widgets);
     if(this.widgetSignature!==signature){
+      for(const view of this.widgetNodes||[])disposeFloorplan(view);
       this.widgetSignature=signature;
       this.widgetNodes=[];
       const nodes=[];

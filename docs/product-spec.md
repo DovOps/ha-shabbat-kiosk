@@ -1,6 +1,6 @@
 # Shabbat Kiosk product specification
 
-**Status** — Standalone HA setup, persistent Oref controller, administrator simulator, managed profile widgets, launch target lifecycle, optional Shabbat Flow, synagogue schedule and blueprint widgets, six selectable locales, guided dashboard setup, configuration backup and restore, reproducible HACS packaging and a project microsite implemented in development. See the [current milestone](../specs/007-ksym-echo-confirmation/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
+**Status** — Standalone HA setup, persistent Oref controller, administrator simulator, managed profile widgets, launch target lifecycle, optional Shabbat Flow, synagogue schedule and blueprint widgets, six selectable locales, guided dashboard setup, configuration backup and restore, reproducible HACS packaging and a project microsite implemented in development. See the [current milestone](../specs/008-readonly-ha-floorplan/verification.md) for verification and follow-on work. A private household kiosk provided a working reference for the display, launch sequence, alert state machine and isolated simulator. Public implementation and verification progress are tracked independently in specs/.
 
 ## 1. Purpose and architecture
 
@@ -48,7 +48,7 @@ levels](#7-verification-and-migration).
 | W-04 | Weather | Temperature/unit and current condition, optional forecast; configured HA weather entity. |
 | W-05 | Alerts | Distinct household and broader-area status plus emergency header override when enabled. |
 | W-06 | Synagogue schedule | Configured calendar, schedule feed or manual entries, including bilingual labels, applicable date, last published time and stale indication. |
-| W-07 | Blueprint | Read-only floorplan or compatible HA visualization, preserving device state graphics without control gestures. |
+| W-07 | Blueprint | Read-only image with markers or a [linked HA Floorplan](../specs/008-readonly-ha-floorplan/spec.md). Preserve supported visual rules without device or navigation actions. |
 | W-08 | Shabbat Flow | Optional upcoming/current plan summary, Automation Active for armed/running plans and Not Activated for inactive plans (separate unavailable state), next planned change and read-only schedule. |
 | W-09 | Entity widget | Configurable status and measurements with label/icon/unit/formatting. |
 | W-10 | Notice | Optional plain-text announcements or reminders configured in advance. |
@@ -140,7 +140,7 @@ claiming full interoperability.
    including generic readings, dated manual/calendar/entity synagogue schedules,
    notices, plan status and read-only blueprint artwork with live state markers.
    English, Hebrew, French, Spanish, Russian and Arabic are configurable.
-   Guided Lovelace dashboard creation is implemented. Automatic floorplan import remains pending.
+   Guided Lovelace dashboard creation is implemented. Linked HA Floorplan widgets can reuse the original SVG, CSS and supported visual state rules.
 3. Generic target lifecycle with browser, Echo Show script, Fully Kiosk
    Browser and HA script adapters implemented, with persistent opt-in
    scheduling, bounded retry, restoration and observed health. Demonstrate

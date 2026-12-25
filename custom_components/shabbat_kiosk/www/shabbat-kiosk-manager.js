@@ -4,6 +4,15 @@ import {LANGUAGES, selectedLanguage, rtl, localizedWords} from "./localization.m
 
 const LANG = {
   en:{
+    floorplanSource:"Existing HA Floorplan",
+    dashboardPath:"Dashboard path",
+    viewPath:"View path (optional)",
+    cardNumber:"Floorplan number in view",
+    layer:"Fixed layer",
+    defaultLayer:"Source default",
+    hideControls:"Hide navigation, live button and legend",
+    viewBox:"Crop (SVG viewBox, optional)",
+    floorplanHelp:"Use the dashboard path without slashes. Number only the floorplan cards, starting at 1. The preview reads visual rules only. Crop with x, y, width and height separated by spaces.",
     title:"Shabbat Kiosk · displays", profile:"Display profile", layout:"Widgets and appearance",
     theme:"Default theme", language:"Language", inherit:"Use integration default", light:"Light", dark:"Dark",
     en:"English", he:"Hebrew", scale:"Font size (%)", weather:"Show outside weather",
@@ -49,6 +58,15 @@ const LANG = {
     },
   },
   he:{
+    floorplanSource:"תוכנית קיימת של HA Floorplan",
+    dashboardPath:"נתיב לוח הבקרה",
+    viewPath:"נתיב התצוגה (אופציונלי)",
+    cardNumber:"מספר התוכנית בתצוגה",
+    layer:"שכבה קבועה",
+    defaultLayer:"ברירת המחדל של המקור",
+    hideControls:"הסתרת ניווט, כפתור שידור חי ומקרא",
+    viewBox:"חיתוך (SVG viewBox, אופציונלי)",
+    floorplanHelp:"הזינו את נתיב הלוח ללא לוכסנים. ספרו רק כרטיסי תוכנית החל מ־1. התצוגה המקדימה קוראת רק כללים חזותיים. לחיתוך הזינו x, y, רוחב וגובה עם רווחים.",
     title:"מסך שבת · תצוגות",profile:"פרופיל תצוגה",layout:"רכיבים ומראה",
     theme:"ערכת נושא",language:"שפה",inherit:"ברירת המחדל של האינטגרציה",light:"בהיר",dark:"כהה",
     en:"אנגלית",he:"עברית",scale:"גודל גופן (%)",weather:"הצגת מזג אוויר בחוץ",
@@ -325,9 +343,39 @@ export class ShabbatKioskManager extends HTMLElement {
     const w=this.words,box=node("div",undefined,{class:"widget"});
     const update=(key,value)=>{widget[key]=value;this.renderPreview();};
     const source=widget.source||"local";
-    box.append(field(w.source,select([["local",w.local],["entity",w.imageSource]],source,value=>{
+    box.append(field(w.source,select([["local",w.local],["entity",w.imageSource],["floorplan",w.floorplanSource]],source,value=>{
       widget.source=value;delete widget.entity;this.renderWidgets();this.renderPreview();
     })));
+    if(source==="floorplan"){
+      const dashboards=node("datalist",undefined,{id:"plans-"+this.draft.widgets.indexOf(widget)});
+      const dashboard=input("text",widget.dashboard,val=>remember("dashboard",val.trim()),{
+        list:dashboards.id,maxlength:100,placeholder:"dashboard-example",dir:"ltr",
+      });
+      dashboard.addEventListener("focus",async()=>{
+        if(dashboards.children.length||!this.admin)return;
+        try{
+          const items=await this._hass.callWS({type:"lovelace/dashboards/list"});
+          for(const item of items)dashboards.append(new Option(item.title||item.url_path,item.url_path));
+        }catch{} // Manual entry also works for YAML dashboards.
+      });
+      const layer=select([["",w.defaultLayer],...(widget.layer?[[widget.layer,widget.layer]]:[])],
+        widget.layer||"",val=>update("layer",val));
+      this.layerSelectors??=new WeakMap();
+      this.layerSelectors.set(widget,layer);
+      const remember=(key,value)=>{
+        widget.layer="";
+        layer.replaceChildren(new Option(w.defaultLayer,""));
+        update(key,value);
+      };
+      box.append(field(w.dashboardPath,dashboard),dashboards,
+        field(w.viewPath,input("text",widget.view,val=>remember("view",val.trim()),{maxlength:100,dir:"ltr"})),
+        field(w.cardNumber,input("number",widget.card_number??1,val=>remember("card_number",val),{min:1,max:100})),
+        field(w.layer,layer),
+        field(w.hideControls,input("checkbox",widget.hide_controls!==false,val=>update("hide_controls",val))),
+        field(w.viewBox,input("text",widget.view_box,val=>update("view_box",val.trim()),{maxlength:100,placeholder:"0 0 800 500",dir:"ltr"})),
+        node("p",w.floorplanHelp,{class:"muted"}));
+      return box;
+    }
     if(source==="local")box.append(field(w.imagePath,input("text",widget.image_path,value=>update("image_path",value),{maxlength:512,placeholder:"/local/example-floorplan.png"})));
     else box.append(field(w.entity,this.selectEntity(widget.entity,value=>update("entity",value),["image","camera"])));
     box.append(node("p",w.blueprintHelp,{class:"muted"}));
@@ -365,6 +413,13 @@ export class ShabbatKioskManager extends HTMLElement {
     if(!this.settings||!this.draft)return;
     if(!this.preview){
       this.preview=document.createElement("shabbat-kiosk-display");
+      this.preview.addEventListener("floorplan-ready",event=>{
+        const {widget,layers}=event.detail;
+        const control=this.layerSelectors?.get(widget);
+        if(!control)return;
+        control.replaceChildren(new Option(this.words.defaultLayer,""),...layers.map(name=>new Option(name,name)));
+        control.value=widget.layer||"";
+      });
       this.el("preview").append(this.preview);
     }
     const appearance={...this.draft};

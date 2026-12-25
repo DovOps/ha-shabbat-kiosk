@@ -14,8 +14,9 @@ display launch targets. The display manager supports browser, Echo Show,
 generic HA script and Fully Kiosk Browser targets, with an opt-in
 observance schedule and independent target health, optional read-only Shabbat
 Flow summary, dated synagogue schedules, state-aware blueprint widgets and
-six selectable display languages. Version 0.6.0-dev.1 adds optional KSYM
-retrieval and Echo launch confirmation. The project also includes a guided
+six selectable display languages. Version 0.7.0-dev.1 adds read-only reuse of
+existing HA Floorplan dashboards. Optional KSYM retrieval and Echo launch
+confirmation are included. The project also includes a guided
 administrator setup panel, configuration backup and restore, reproducible
 HACS packaging and a public project microsite. Physical display acceptance
 and publication of a versioned release remain follow-on work.
@@ -28,10 +29,11 @@ and publication of a versioned release remain follow-on work.
 - [Optional content providers and languages](specs/004-optional-content-providers/spec.md)
 - [Guided setup, backups and packaging](specs/005-onboarding-release-site/spec.md)
 - [Published times](specs/006-published-times/spec.md)
-- [Current milestone specification](specs/007-ksym-echo-confirmation/spec.md)
-- [Implementation plan](specs/007-ksym-echo-confirmation/plan.md)
-- [Task status](specs/007-ksym-echo-confirmation/tasks.md)
-- [Verification record](specs/007-ksym-echo-confirmation/verification.md)
+- [KSYM and Echo confirmation](specs/007-ksym-echo-confirmation/spec.md)
+- [Current milestone specification](specs/008-readonly-ha-floorplan/spec.md)
+- [Implementation plan](specs/008-readonly-ha-floorplan/plan.md)
+- [Task status](specs/008-readonly-ha-floorplan/tasks.md)
+- [Verification record](specs/008-readonly-ha-floorplan/verification.md)
 
 ## Install a development build
 
@@ -269,8 +271,52 @@ selected language when available, with English/Hebrew fallback.
 
 ### Read-only blueprint widgets
 
-Add a **House blueprint** widget in the display manager and choose an HA
-image/camera entity or a local static image. For a static file, place the
+#### Reuse an existing HA Floorplan card
+
+1. In **Display manager**, choose a profile and add **House blueprint**.
+   Set **Data source** to **Existing HA Floorplan**.
+2. Enter the dashboard path without slashes. For `/example-plan/map`, use
+   `example-plan` and view path `map`. The view is optional. The card number
+   starts at 1 and counts only `custom:floorplan-card` entries, including
+   those in stacks and sections. Specify the view if the dashboard contains
+   multiple plans.
+3. Wait for the preview image and visual rule count. Choose a fixed layer
+   if the plan has simple mode buttons, or keep its initial layer. The
+   optional crop uses four SVG viewBox numbers separated by spaces
+   (x, y, width and height). The hide-controls option removes groups with
+   IDs `nav`, `open-live` and `key`. All gestures stay disabled even if
+   those graphics are visible.
+4. Save the layout. Check the result with the actual display account.
+   Use separate widgets or profiles for different fixed layers.
+
+The viewer reads the dashboard with its own HA session. A non-admin
+viewer must have a listed dashboard marked as accessible and a visible
+view. Use an account with appropriate access to the underlying entities.
+The kiosk saves only the reference and display options. It never alters
+the source dashboard. Transfer the source dashboard and any local artwork
+separately when moving to another HA installation.
+
+**Supported source** — A single-page card with an inline configuration,
+SVG image and optional CSS. Use base64 SVG/CSS data URLs or same-origin
+`/local/` SVG and CSS paths without query strings. A rule can read one
+entity and apply multiple `floorplan.class_set` or `floorplan.text_set`
+visual changes to named SVG elements. This path supports up to 1,000
+rules and 4,000 visual changes, independently of manual markers. The
+restricted expression reader supports scalar state and attribute values,
+comparisons, boolean operators, conditionals, addition and type checks.
+The widget also recognizes literal class selections on the `mode` group.
+
+**Read-only behavior** — The kiosk renders the drawing as an image. It
+never loads the source card's code, opens cameras, runs startup or gesture
+actions, or sends HA service calls from the drawing. Unsupported state
+actions, scripts or artwork show an error. Test compatibility with your
+own plan in preview. State changes update the drawing immediately. The
+dashboard definition refreshes every five minutes and on reconnection.
+A failed read hides the image and retries after 30 seconds.
+
+#### Use an image with manual markers
+
+Choose an HA image/camera entity or a local static image. For a static file, place the
 floorplan image you own or have permission to use under HA's
 `www` folder and enter a path such as `/local/example-floorplan.png`.
 The fictional diagram in [examples](examples/fixture-floorplan.png) can
@@ -285,8 +331,8 @@ The preview shows the coordinates and current state before saving.
 The blueprint uses the image's natural aspect ratio and its geometry is
 fixed in both RTL and LTR. All state markers and image overlays are inert
 on the kiosk. The editor can reconstruct layouts using existing
-picture-elements artwork and coordinates; arbitrary interactive Lovelace
-cards and automatic floorplan import are outside this renderer.
+picture-elements artwork and coordinates. The linked HA Floorplan source
+above uses the original drawing and visual rules directly.
 
 ## Configure launch targets
 
@@ -504,7 +550,7 @@ for the managed persistent controller and simulator.
 From the repository root, build the reproducible integration archive and
 check its checksum.
 
-    python3 scripts/package_release.py --tag v0.6.0-dev.1
+    python3 scripts/package_release.py --tag v0.7.0-dev.1
     (cd dist && shasum -a 256 -c shabbat_kiosk.zip.sha256)
 
 The archive contains the complete integration at its root. The automated

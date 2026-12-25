@@ -1,9 +1,12 @@
 /** Read-only optional providers. Browser reads retain HA's entity permissions. */
+import {renderFloorplan} from "./floorplan.mjs";
 import {LANGUAGES, localizedWords} from "./localization.mjs";
 import {entityOf, usefulState, formatTime, timestamp, safeImageUrl, planStatus} from "./kiosk-core.mjs";
 
 const WORDS = {
   en:{flow:"Shabbat Flow",synagogue:"Synagogue schedule",blueprint:"House blueprint",
+    visualRules:"Visual rules loaded",
+    unsupportedPlan:"Unsupported floorplan artwork or rule",
     disabled:"Shabbat Flow disabled",unavailable:"Unavailable",loading:"Loading…",
     planUnavailable:"Plan unavailable",period:"Plan period",next:"Next planned change",
     timeline:"Upcoming planned changes",conditional:"Conditional",noChanges:"No pending changes",
@@ -15,6 +18,8 @@ const WORDS = {
     device:"Planned device",unknownTime:"Time unavailable",pending:"Pending",
   },
   he:{flow:"Shabbat Flow",synagogue:"זמני תפילה",blueprint:"תוכנית הבית",
+    visualRules:"כללי תצוגה נטענו",
+    unsupportedPlan:"האיור או כלל בתוכנית אינם נתמכים",
     disabled:"Shabbat Flow כבוי",unavailable:"לא זמין",loading:"טוען…",
     planUnavailable:"מצב התוכנית לא זמין",period:"תקופת התוכנית",next:"השינוי המתוכנן הבא",
     timeline:"שינויים מתוכננים קרובים",conditional:"מותנה",noChanges:"אין שינויים ממתינים",
@@ -293,6 +298,11 @@ function buildBlueprint(view){
   const status=element("p","content-status");
   map.append(image);view.body.append(status,map);
   view.map=map;view.art=image;view.status=status;view.markers=[];
+  if(view.widget.source==="floorplan"){
+    map.inert=true;
+    map.replaceChildren();
+    return;
+  }
   image.addEventListener("load",()=>{
     if(!image.naturalWidth||image.currentSrc!==view.source)return;
     map.hidden=false;status.hidden=true;view.section.dataset.contentState="ready";
@@ -368,5 +378,6 @@ export function renderContentWidget(card,view,now){
   view.label.textContent=view.widget.label||w[view.widget.type==="shabbat_flow"?"flow":view.widget.type];
   if(view.widget.type==="shabbat_flow")renderFlow(card,view,now);
   else if(view.widget.type==="synagogue")renderSchedule(card,view,now);
+  else if(view.widget.source==="floorplan")renderFloorplan(card,view,w);
   else renderBlueprint(card,view);
 }

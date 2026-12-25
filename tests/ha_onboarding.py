@@ -61,6 +61,11 @@ async def create_entry(hass):
     return hass.config_entries.async_entries(DOMAIN)[0]
 
 
+PLAN = {"type":"blueprint","source":"floorplan","width":"full","label":"Example plan",
+        "dashboard":"example-plan","view":"layout","card_number":1,"hide_controls":True,
+        "layer":"lighting","view_box":"-5 0 810 500"}
+
+
 async def dashboard_contract(admin, viewer):
     await viewer.request("lovelace/dashboards/create", fail=True, title="Forbidden",url_path="forbidden-display")
     info = await admin.request("lovelace/info")
@@ -85,6 +90,19 @@ async def dashboard_contract(admin, viewer):
     await admin.request("lovelace/config/save",url_path="example-kiosk-display",config=config)
     assert await admin.request("lovelace/config",url_path="example-kiosk-display",force=True)==config
     await admin.request("lovelace/dashboards/create", fail=True,title="Collision",url_path="example-kiosk-display")
+    await admin.request("lovelace/dashboards/create",title="Example plan",url_path=PLAN["dashboard"],
+                        show_in_sidebar=False,require_admin=True)
+    plan_card = {"type":"custom:floorplan-card","config":{"image":"/local/example.svg","rules":[
+        {"entity":"light.example","element":"lamp","tap_action":{"action":"toggle"},
+         "state_action":{"action":"call-service","service":"floorplan.class_set",
+                         "service_data":{"class":"${entity.state}"}}}]}}
+    plan_source = {"views":[{"path":"layout","cards":[{"type":"vertical-stack","cards":[plan_card]}]}]}
+    await admin.request("lovelace/config/save",url_path=PLAN["dashboard"],config=plan_source)
+    assert await admin.request("lovelace/config",url_path=PLAN["dashboard"]) == plan_source
+    # Use dashboard metadata as a separate visibility check before config reads.
+    visible = await viewer.request("lovelace/dashboards/list")
+    assert not any(d["url_path"] == PLAN["dashboard"] and d.get("require_admin") is False for d in visible)
+    assert any(d["url_path"] == "unrelated-display" and d.get("require_admin") is False for d in visible)
     listing=await admin.request("lovelace/dashboards/list")
     assert any(item["id"]==new["id"] for item in listing)
     assert any(item["id"]==unrelated["id"] for item in listing)
@@ -102,7 +120,7 @@ async def exercise(config_dir):
         await provider(hass)
         entry=await create_entry(hass)
         assert frontend.async_panel_exists(hass,"shabbat-kiosk-setup")
-        await call(hass,"save_layout",admin_context,confirmed=True,profile="spare",layout=LAYOUT)
+        await call(hass,"save_layout",admin_context,confirmed=True,profile="spare",layout={**LAYOUT,"widgets":[*LAYOUT["widgets"],PLAN]})
         await call(hass,"save_target",admin_context,confirmed=True,target_id="echo",target=ECHO)
         await call(hass,"save_target",admin_context,confirmed=True,target_id="tablet",target=TABLET)
         await provider(hass,"on","alert",raw(1,-30))
@@ -127,6 +145,12 @@ async def exercise(config_dir):
             assert backup["targets"]["echo"]["scheduled"] is True
             assert backup["targets"]["tablet"]["scheduled"] is True
             assert backup["layouts"]["spare"]["theme"]=="dark"
+            assert backup["layouts"]["spare"]["widgets"][-1] == PLAN
+            assert "state_action" not in str(backup) and "example.svg" not in str(backup)
+            for invalid in [{"dashboard":"https://example.invalid"}, {"card_number":0},
+                            {"layer":"bad name"}, {"view":"../example"}, {"view_box":"0 0 -10 10"}]:
+                altered={**backup,"layouts":{"spare":{"widgets":[{**PLAN,**invalid}]}}}
+                await admin_ws.request(validate,fail=True,backup=altered)
             assert set(backup)=={"format","version","settings","layouts","targets"}
             assert "configuration_revision" not in backup["settings"]
             await viewer_ws.request(export,fail=True)
@@ -162,6 +186,7 @@ async def exercise(config_dir):
             saved=await admin_ws.request(export)
             assert saved["settings"]["title"]=="Restored Example Kiosk"
             assert saved["settings"]["language"]=="fr"
+            assert saved["layouts"]["spare"]["widgets"][-1] == PLAN
             assert saved["targets"]["echo"]["scheduled"] is False and saved["targets"]["tablet"]["scheduled"] is False
             assert "default" not in saved["layouts"]
             assert entry.runtime_data.known==alerts_before

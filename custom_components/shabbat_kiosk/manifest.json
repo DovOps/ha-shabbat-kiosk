@@ -1,7 +1,7 @@
 {
   "domain": "shabbat_kiosk",
   "name": "Shabbat Kiosk",
-  "version": "0.6.0-dev.1",
+  "version": "0.7.0-dev.1",
   "codeowners": [
     "@DovOps"
   ],

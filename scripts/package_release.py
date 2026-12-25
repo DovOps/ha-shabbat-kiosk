@@ -17,7 +17,7 @@ REQUIRED = {
     "__init__.py", "manifest.json", "config_flow.py", "configuration.py", "services.yaml", "strings.json",
     "ksym.py", "ksym_sensor.py", "echo.py", "backup.py", "layouts.py", "launch.py", "flow.py", "alert_controller.py", "alert_model.py", "provider.py", "sensor.py", "const.py",
     "www/shabbat-kiosk-card.js", "www/setup-panel.js", "www/dashboard-setup.mjs",
-    "www/kiosk-core.mjs", "www/localization.mjs", "www/content-widgets.mjs",
+    "www/floorplan-rules.mjs", "www/floorplan.mjs", "www/kiosk-core.mjs", "www/localization.mjs", "www/content-widgets.mjs",
     "www/shabbat-kiosk-admin.js", "www/shabbat-kiosk-manager.js",
     "brand/icon.png", "brand/icon@2x.png", "LICENSE", "NOTICE",
     *(f"translations/{lang}.json" for lang in ("en", "he", "fr", "es", "ru", "ar")),

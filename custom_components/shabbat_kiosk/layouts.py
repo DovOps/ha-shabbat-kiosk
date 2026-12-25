@@ -128,7 +128,27 @@ def coordinate(value, minimum=0, maximum=100):
 
 
 def blueprint(raw):
-    source = choice(raw.get("source", "local"), {"local", "entity"})
+    source = choice(raw.get("source", "local"), {"local", "entity", "floorplan"})
+    if source == "floorplan":
+        dashboard = text(raw.get("dashboard"), 100, required=True)
+        view = text(raw.get("view", ""), 100)
+        layer = text(raw.get("layer", ""), 80)
+        if (not re.fullmatch(r"[A-Za-z0-9_-]+", dashboard)
+                or not re.fullmatch(r"[A-Za-z0-9_-]*", view)
+                or not re.fullmatch(r"[A-Za-z0-9_-]*", layer)):
+            raise ValueError("Use a dashboard path, view path and optional layer name")
+        box = text(raw.get("view_box", ""), 100)
+        if box:
+            fields = box.split()
+            if (len(fields) != 4 or not all(re.fullmatch(r"-?[0-9]+(?:[.][0-9]+)?", part)
+                                           and abs(float(part)) <= 100000 for part in fields)
+                    or min(float(fields[2]), float(fields[3])) <= 0):
+                raise ValueError("Use four SVG view box numbers with positive width and height")
+        return {
+            "source": source, "dashboard": dashboard, "view": view, "layer": layer,
+            "card_number": integer(raw.get("card_number", 1), 1, 100),
+            "hide_controls": boolean(raw.get("hide_controls", True)), "view_box": box,
+        }
     widget = {"source": source}
     if source == "local":
         widget["image_path"] = local_artwork(raw.get("image_path"))

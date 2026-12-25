@@ -28,6 +28,7 @@ jobs:
         run: |
           node tests/preview.browser.mjs
           node tests/content.browser.mjs
+          node tests/floorplan.browser.mjs
           python3 scripts/build_site.py
           node tests/onboarding.browser.mjs
       - name: Package and verify integration
