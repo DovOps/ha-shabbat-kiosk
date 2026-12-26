@@ -8,6 +8,26 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .const import DEFAULTS, DISPLAY_ENTITIES
 
 PROFILE_PATTERN = re.compile(r"[a-zA-Z0-9_-]{1,60}")
+LOCAL_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+NIGHT_DIM_FIELDS = ("enabled", "start", "end", "percent")
+
+
+def night_dim_settings(values):
+    """Collect flat HA preferences into the same object used by profile overrides."""
+    return {key: values.get(f"night_dim_{key}", DEFAULTS[f"night_dim_{key}"])
+            for key in NIGHT_DIM_FIELDS}
+
+
+def valid_night_dim(value):
+    """A complete local-time schedule, including when explicitly disabled."""
+    return (
+        isinstance(value, dict) and set(value) == set(NIGHT_DIM_FIELDS)
+        and type(value["enabled"]) is bool
+        and type(value["percent"]) is int and 1 <= value["percent"] <= 100
+        and all(isinstance(value[key], str) and LOCAL_TIME.fullmatch(value[key])
+                for key in ("start", "end"))
+        and value["start"] != value["end"]
+    )
 
 
 def lines(value):
@@ -32,6 +52,8 @@ def validate_display(values):
         return "invalid_profiles"
     if values["countdown_duration_seconds"] >= values["countdown_cycle_seconds"]:
         return "invalid_countdown"
+    if not valid_night_dim(night_dim_settings(values)):
+        return "invalid_night_dim"
     return None
 
 
@@ -70,6 +92,7 @@ def display_config(settings, ids):
         "theme": settings["theme"],
         "seconds": settings["seconds"],
         "hour12": settings["hour12"],
+        "night_dim": night_dim_settings(settings),
         "profiles": lines(settings["profiles"]),
         "countdown": {
             "enabled": settings["countdown_enabled"],

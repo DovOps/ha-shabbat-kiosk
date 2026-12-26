@@ -64,6 +64,8 @@ async def create_entry(hass):
 PLAN = {"type":"blueprint","source":"floorplan","width":"full","label":"Example plan",
         "dashboard":"example-plan","view":"layout","card_number":1,"hide_controls":True,
         "layer":"lighting","view_box":"-5 0 810 500"}
+NIGHT_DIM = {"enabled": True, "start": "21:30", "end": "06:00", "percent": 1}
+PROFILE_DIM = {"enabled": False, "start": "00:00", "end": "23:59", "percent": 100}
 
 
 async def dashboard_contract(admin, viewer):
@@ -120,7 +122,9 @@ async def exercise(config_dir):
         await provider(hass)
         entry=await create_entry(hass)
         assert frontend.async_panel_exists(hass,"shabbat-kiosk-setup")
-        await call(hass,"save_layout",admin_context,confirmed=True,profile="spare",layout={**LAYOUT,"widgets":[*LAYOUT["widgets"],PLAN]})
+        await call(hass,"save_layout",admin_context,confirmed=True,profile="spare",layout={
+            **LAYOUT, "widgets":[*LAYOUT["widgets"],PLAN], "night_dim":NIGHT_DIM,
+        })
         await call(hass,"save_target",admin_context,confirmed=True,target_id="echo",target=ECHO)
         await call(hass,"save_target",admin_context,confirmed=True,target_id="tablet",target=TABLET)
         await provider(hass,"on","alert",raw(1,-30))
@@ -146,6 +150,25 @@ async def exercise(config_dir):
             assert backup["targets"]["tablet"]["scheduled"] is True
             assert backup["layouts"]["spare"]["theme"]=="dark"
             assert backup["layouts"]["spare"]["widgets"][-1] == PLAN
+            assert backup["layouts"]["spare"]["night_dim"] == NIGHT_DIM
+            assert backup["settings"]["night_dim_enabled"] is False
+            legacy = deepcopy(backup)
+            legacy["settings"] = {key: value for key, value in legacy["settings"].items()
+                                  if not key.startswith("night_dim_")}
+            del legacy["layouts"]["spare"]["night_dim"]
+            await admin_ws.request(validate, backup=legacy)
+            for field, value in (("enabled", 1), ("enabled", "false"), ("percent", True),
+                                 ("percent", 0), ("percent", 101), ("percent", 2.5),
+                                 ("start", None), ("start", "6:00"), ("start", "24:00"),
+                                 ("end", "21:30"), ("end", "07:60"), ("end", "07:00:00")):
+                bad_dim = {**NIGHT_DIM, field: value}
+                settings = {**backup["settings"], **{f"night_dim_{k}": v for k, v in bad_dim.items()}}
+                await admin_ws.request(validate, fail=True, backup={**backup, "settings":settings})
+                layouts = {"spare":{"night_dim":bad_dim}}
+                await admin_ws.request(validate, fail=True, backup={**backup, "layouts":layouts})
+            for invalid in (None, {}, {"enabled":True}, {**NIGHT_DIM, "unknown":False}):
+                layouts = {"spare":{"night_dim":invalid}}
+                await admin_ws.request(validate, fail=True, backup={**backup, "layouts":layouts})
             assert "state_action" not in str(backup) and "example.svg" not in str(backup)
             for invalid in [{"dashboard":"https://example.invalid"}, {"card_number":0},
                             {"layer":"bad name"}, {"view":"../example"}, {"view_box":"0 0 -10 10"}]:
@@ -170,6 +193,8 @@ async def exercise(config_dir):
             revised["settings"]["title"]="Restored Example Kiosk"
             revised["settings"]["language"]="fr"
             revised["settings"]["weather"]="weather.missing_example"
+            revised["settings"].update({f"night_dim_{k}": v for k, v in NIGHT_DIM.items()})
+            revised["layouts"]["spare"]["night_dim"] = PROFILE_DIM
             review=await admin_ws.request(validate,backup=revised,enable_schedules=False)
             assert review["paused_schedules"]==2 and review["enabled_schedules"]==0
             assert "weather.missing_example" in review["missing_entities"]
@@ -186,6 +211,8 @@ async def exercise(config_dir):
             saved=await admin_ws.request(export)
             assert saved["settings"]["title"]=="Restored Example Kiosk"
             assert saved["settings"]["language"]=="fr"
+            assert all(saved["settings"][f"night_dim_{k}"] == v for k, v in NIGHT_DIM.items())
+            assert saved["layouts"]["spare"]["night_dim"] == PROFILE_DIM
             assert saved["layouts"]["spare"]["widgets"][-1] == PLAN
             assert saved["targets"]["echo"]["scheduled"] is False and saved["targets"]["tablet"]["scheduled"] is False
             assert "default" not in saved["layouts"]
@@ -215,6 +242,8 @@ async def exercise(config_dir):
         entry=hass.config_entries.async_entries(DOMAIN)[0]
         settings=expect(hass,SETTINGS,"ready").attributes["display"]
         assert settings["title"]=="Recovered Example Kiosk" and settings["layouts"]["spare"]["font_scale"]==125
+        assert settings["night_dim"] == NIGHT_DIM
+        assert settings["layouts"]["spare"]["night_dim"] == PROFILE_DIM
         assert not settings["targets"]["echo"]["scheduled"]
         expect(hass,LIVE,"shelter")
         assert frontend.async_panel_exists(hass,"shabbat-kiosk-setup")

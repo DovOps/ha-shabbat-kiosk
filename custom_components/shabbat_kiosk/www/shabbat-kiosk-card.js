@@ -1,5 +1,5 @@
 import {
-  publishedTimes, timestamp, countdownRemaining, canChangeTheme,
+  nightBrightness, publishedTimes, timestamp, countdownRemaining, canChangeTheme,
   entityOf, usefulState, formatTime, formatDate, selectPresentation, resolveDisplayConfig, planStatus, safeImageUrl,
 } from "./kiosk-core.mjs";
 import {TIME_SOURCES, selectedLanguage, rtl, localizedWords, weatherText} from "./localization.mjs";
@@ -23,7 +23,7 @@ const WORDS = {
     unknownDetail: "Alert information cannot be verified", clearDetail: "Simulated clearance",
     simulation: "SIMULATION · NOT LIVE", dateLabel: "Hebrew date", parasha: "Parasha",
     holiday: "Observance", nextChange: "Next planned change",
-    activate:"Activate fullscreen and keep-awake", deactivate:"Deactivate fullscreen and keep-awake",
+    restoreDisplay:"Restore fullscreen", activate:"Activate fullscreen and keep-awake", deactivate:"Deactivate fullscreen and keep-awake",
     entity:"Status", notice:"Notice", schedule:"Schedule", plan:"Plan status", image:"Image",
   },
   he: {
@@ -40,7 +40,7 @@ const WORDS = {
     unknownDetail: "אין אפשרות לאמת את המידע", clearDetail: "הדמיית סיום האירוע",
     simulation: "הדמיה בלבד · לא התרעה אמיתית", dateLabel: "תאריך עברי", parasha: "פרשה",
     holiday: "חג או מועד", nextChange: "השינוי המתוכנן הבא",
-    activate:"הפעלת מסך מלא ושמירה על המסך", deactivate:"ביטול מסך מלא ושמירה על המסך",
+    restoreDisplay:"חזרה למסך מלא", activate:"הפעלת מסך מלא ושמירה על המסך", deactivate:"ביטול מסך מלא ושמירה על המסך",
     entity:"מצב", notice:"הודעה", schedule:"לוח זמנים", plan:"מצב התוכנית", image:"תמונה",
   },
 };
@@ -137,6 +137,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
         .countdown{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;color:var(--warning);white-space:nowrap;gap:3px}
         .countdown small{font-weight:650;font-size:clamp(12px,1.45vw,24px)}.countdown strong{font-size:clamp(25px,4vw,76px);font-variant-numeric:tabular-nums;letter-spacing:-.045em}
         button{height:38px;width:38px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+        #restoreDisplay{width:auto;min-height:38px;height:auto;padding:8px 12px;border-radius:8px;font:inherit;justify-self:center}
         button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:2px solid var(--ink-blue);outline-offset:3px}
         .widget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.4vw,20px)}
         .widget-grid>*{min-width:0;grid-column:1/-1}
@@ -226,6 +227,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
             <button id="themeToggle" type="button" disabled><ha-icon id="themeIcon" icon="mdi:lock-outline"></ha-icon></button>
           </div>
         </header>
+        <button id="restoreDisplay" type="button" hidden disabled></button>
         <div class="widget-grid" id="widgetGrid">
         <div class="tiles" id="times">
           <div class="time-source" role="status" id="timeSource" hidden></div>
@@ -243,6 +245,9 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.el = id => this.shadowRoot.getElementById(id);
     this.el("themeToggle").addEventListener("click", () => this.toggleTheme());
     this.el("activateDisplay").addEventListener("click", () => this.activateDisplay());
+    this.el("restoreDisplay").addEventListener("click", () => {
+      if (this.canRestore && this.state("issur_melacha")==="off") this.enterFullscreen();
+    });
     this.builtinWidgets = {times:this.el("times"),calendar:this.el("calendar")};
   }
 
@@ -258,9 +263,19 @@ export class ShabbatKioskDisplay extends HTMLElement {
     if (!this.timer) this.timer = setInterval(() => this.tick(), 1000);
     this.onVisibility = () => {
       if (this.activated && document.visibilityState === "visible") this.acquireWakeLock();
+      this.onFullscreen();
+    };
+    this.onFullscreen = () => {
+      this.checkFullscreen();
       this.sendHeartbeat(true);
     };
-    this.onFullscreen = () => this.sendHeartbeat(true);
+    this.onExitKey = event => {
+      if (this.recovery && ["Escape","BrowserBack","GoBack"].includes(event.key)) {
+        this.recovery.attempted=true;
+      }
+    };
+    window.addEventListener("keydown",this.onExitKey,true);
+    document.addEventListener("webkitfullscreenchange",this.onFullscreen);
     document.addEventListener("visibilitychange", this.onVisibility);
     document.addEventListener("fullscreenchange",this.onFullscreen);
     window.addEventListener("focus",this.onFullscreen);
@@ -275,10 +290,10 @@ export class ShabbatKioskDisplay extends HTMLElement {
     document.removeEventListener("fullscreenchange",this.onFullscreen);
     window.removeEventListener("focus",this.onFullscreen);
     window.removeEventListener("blur",this.onFullscreen);
+    window.removeEventListener("keydown",this.onExitKey,true);
+    document.removeEventListener("webkitfullscreenchange",this.onFullscreen);
     this.probeKey=null;
-    this.activated = false;
-    this.stopKeepAlive();
-    this.wakeLock?.release().catch(()=>{});
+    this.endActivation();
     this.sendHeartbeat(true,false);
   }
 
@@ -398,27 +413,102 @@ export class ShabbatKioskDisplay extends HTMLElement {
   get fullscreen() {
     for(let element=this;element;){
       const root=element.getRootNode();
-      const fullscreen=root.fullscreenElement;
+      const fullscreen=root.fullscreenElement || root.webkitFullscreenElement;
       if(fullscreen&&(fullscreen===element||fullscreen.contains(element)))return true;
       element=root.host;
     }
     return false;
   }
 
+  get clearForFullscreen() {
+    return this.targetConfig && this.connected && this.phase==="normal" &&
+      ["on","off"].includes(this.state("issur_melacha")) &&
+      ["home_alert","all_alert"].every(key=>!this.config.entities[key] || this.state(key)==="off");
+  }
+
+  get canRestore() {
+    return this.activated && !this.fullscreen && this.clearForFullscreen && this.pageVisible &&
+      Boolean(this.requestFullscreen || this.webkitRequestFullscreen || this.webkitRequestFullScreen) &&
+      !(this.recovery?.pendingUntil>Date.now());
+  }
+
+  endActivation() {
+    this.recovery=null;
+    this.activated=false;
+    this.stopKeepAlive();
+    this.wakeLock?.release().catch(()=>{});
+    this.wakeLock=null;
+  }
+
+  enterFullscreen(automatic=false) {
+    const request=this.requestFullscreen || this.webkitRequestFullscreen || this.webkitRequestFullScreen;
+    // Only a deliberate gesture can arm another automatic request.
+    if (!automatic) this.recovery={target:this.rawConfig.target, profile:this.config.profile};
+    const session=this.recovery;
+    if (!request) return;
+    if (automatic) session.attempted=true;
+    session.pendingUntil=Date.now()+5000;
+    const settled=()=>{
+      if (this.recovery!==session) return;
+      session.pendingUntil=0;
+      this.checkFullscreen();
+    };
+    try {
+      const result=request.call(this);
+      if (result?.then) result.then(settled,settled);
+    } catch { settled(); }
+  }
+
+  checkFullscreen() {
+    if (!this.el) return;
+    const s=this.recovery;
+    if (s) {
+      const now=Date.now();
+      const foreground=this.pageVisible && document.hasFocus();
+      if (!this.targetConfig || this.rawConfig.target!==s.target || this.config.profile!==s.profile) {
+        this.endActivation();
+      } else if (this.fullscreen) {
+        s.seen=true;
+        s.pendingUntil=0;
+        s.interrupted=document.visibilityState!=="visible" || !document.hasFocus();
+        s.lostAt=null;
+        s.readyAt=null;
+      } else if (s.seen && !s.attempted) {
+        // A focused exit alone is not evidence of an interruption. Blur
+        // and fullscreen loss can arrive in either order.
+        s.lostAt ??= now;
+        if ((document.visibilityState!=="visible" || !document.hasFocus()) && now-s.lostAt<2000) s.interrupted=true;
+        if (this.config.fullscreen_recovery===false) s.attempted=true;
+        if (s.attempted || !foreground || !s.interrupted || !this.clearForFullscreen) s.readyAt=null;
+        else {
+          s.readyAt ??= now+2000;
+          if (now>=s.readyAt) this.enterFullscreen(true);
+        }
+      }
+    }
+    const restore=this.el("restoreDisplay");
+    restore.hidden=!(this.canRestore && this.state("issur_melacha")==="off");
+    restore.disabled=restore.hidden;
+    if (!restore.hidden && restore.textContent!==this.words.restoreDisplay) restore.textContent=this.words.restoreDisplay;
+    if (!this.activated && !this.fullscreen) this.el("activateDisplay").disabled=!(
+      this.clearForFullscreen && this.state("issur_melacha")==="off"
+    );
+  }
+
   async activateDisplay() {
     if (!this.targetConfig || !canChangeTheme(this.state("issur_melacha"),this.connected)) return;
     if (this.activated || this.fullscreen) {
-      this.activated=false;
-      this.stopKeepAlive();
-      await this.wakeLock?.release().catch(()=>{});
-      if(this.fullscreen)try { await document.exitFullscreen(); } catch {}
+      this.endActivation();
+      const exit=document.exitFullscreen || document.webkitExitFullscreen;
+      if(this.fullscreen)try { await exit?.call(document); } catch {}
     } else {
+      if (!this.clearForFullscreen) return;
       this.activated=true;
       // Older Silk builds lack the screen wake lock API. Only start the
       // opt-in compatibility fallback from the user's activation gesture.
       if(this.silkBridge && !navigator.wakeLock?.request)this.startKeepAlive();
-      try { await this.requestFullscreen?.(); } catch {}
-      await this.acquireWakeLock();
+      this.enterFullscreen();
+      await this.acquireWakeLock({report:false}); // Activation reports below.
     }
     this.sendHeartbeat(true);
     this.update();
@@ -451,7 +541,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.keepAlive=null;
   }
 
-  async acquireWakeLock() {
+  async acquireWakeLock({report=true}={}) {
     if (!this.activated || this.wakeLock && !this.wakeLock.released || this.requestingWakeLock) return;
     this.requestingWakeLock=true;
     this.lastWakeAttempt=Date.now();
@@ -459,7 +549,8 @@ export class ShabbatKioskDisplay extends HTMLElement {
       const lock=await navigator.wakeLock?.request("screen");
       if (!this.activated || !this.isConnected) { await lock?.release(); return; }
       this.wakeLock=lock;
-      lock?.addEventListener("release",()=>this.sendHeartbeat(true));
+      lock?.addEventListener("release",()=>this.sendHeartbeat(true),{once:true});
+      if(report && lock)this.sendHeartbeat(true);
     } catch {} finally { this.requestingWakeLock=false; }
   }
 
@@ -471,13 +562,14 @@ export class ShabbatKioskDisplay extends HTMLElement {
 
   sendHeartbeat(force=false, visible=this.pageVisible) {
     const target=this.targetConfig;
+    const bridge=this.silkBridge;
+    // A transient HA disconnect cannot restore the gesture that started
+    // local playback. Keep it running while the bridge is still selected.
+    if(!bridge&&this.keepAlive)this.stopKeepAlive();
     if(!target || !this.connected || !this._hass?.callService){
       this.probeKey=null;
-      if(this.keepAlive)this.stopKeepAlive();
       return;
     }
-    const bridge=this.silkBridge;
-    if(!bridge&&this.keepAlive)this.stopKeepAlive();
     const echo=bridge||target.echo_confirmation;
     const id=echo?new URLSearchParams(location.search).get("kiosk_launch"):null;
     const launchId=/^[a-zA-Z0-9_-]{1,64}$/.test(id||"")?id:null;
@@ -590,6 +682,11 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.urgency = presentation.urgency;
     const {phase, simulation, sourceAvailable, record} = presentation;
     this.phase = phase;
+    const homeClear = !this.config.entities.home_alert || this.state("home_alert") === "off";
+    const level = nightBrightness(this.config.night_dim, now, this.timezone, phase, homeClear);
+    const display = this.shadowRoot.querySelector("ha-card");
+    const filter = level < 100 ? "brightness(" + level + "%)" : "";
+    if (display.style.filter !== filter) display.style.filter = filter;
     const header = this.el("header");
     this.el("banner").hidden = phase === "normal";
     this.el("simLabel").hidden = !simulation;
@@ -655,6 +752,7 @@ export class ShabbatKioskDisplay extends HTMLElement {
     this.renderAlert(now);
     this.renderClock(now);
     if(this.isConnected){
+      this.checkFullscreen();
       this.sendHeartbeat();
       if(this.activated&&document.visibilityState==="visible"&&Date.now()-(this.lastWakeAttempt||0)>=30000)this.acquireWakeLock();
     }

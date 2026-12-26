@@ -110,7 +110,12 @@ async def exercise(config_dir):
         flow_id = flow["flow_id"]
         result = await hass.config_entries.flow.async_configure(flow_id, {**DISPLAY, "timezone": "Invalid/Zone"})
         assert result["errors"]["base"] == "invalid_timezone", result
-        result = await hass.config_entries.flow.async_configure(flow_id, DISPLAY)
+        for start in ("7:00", "24:00", "07:00", "21:60", "23:00:00"):
+            result = await hass.config_entries.flow.async_configure(flow_id, {
+                **DISPLAY, "night_dim_start": start, "night_dim_end": "07:00",
+            })
+            assert result["errors"]["base"] == "invalid_night_dim", result
+        result = await hass.config_entries.flow.async_configure(flow_id, {**DISPLAY, "night_dim_start": "22:00"})
         assert result["step_id"] == "alerts", result
         assert convert(result["data_schema"], custom_serializer=custom_serializer)
         result = await hass.config_entries.flow.async_configure(flow_id, {key: value for key, value in ALERTS.items() if key != "home_alert"})
@@ -126,6 +131,9 @@ async def exercise(config_dir):
                     assert response.status == 200, (resource, response.status)
                     assert "javascript" in response.headers["Content-Type"]
         settings = expect(hass, SETTINGS, "ready").attributes
+        assert settings["display"]["night_dim"] == {
+            "enabled": False, "start": "22:00", "end": "07:00", "percent": 45,
+        }
         assert settings["display"]["entities"]["weather"] == "weather.example"
         assert settings["display"]["entities"]["alert_phase"] == LIVE
 
@@ -194,13 +202,24 @@ async def exercise(config_dir):
         expect(hass, LIVE, "normal")
         entry = hass.config_entries.async_entries(DOMAIN)[0]
         flow = await hass.config_entries.options.async_init(entry.entry_id)
-        result = await hass.config_entries.options.async_configure(flow["flow_id"], {**DISPLAY, "theme": "dark", "published_times": "sensor.fixture_published"})
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], {
+            **DISPLAY, "night_dim_start": "06:15", "night_dim_end": "06:15",
+        })
+        assert result["errors"]["base"] == "invalid_night_dim", result
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], {
+            **DISPLAY, "theme": "dark", "published_times": "sensor.fixture_published",
+            "night_dim_enabled": True, "night_dim_start": "23:15",
+            "night_dim_end": "06:15", "night_dim_percent": 35,
+        })
         assert result["step_id"] == "alerts", result
         result = await hass.config_entries.options.async_configure(flow["flow_id"], {**ALERTS, "amber_backoff_minutes": 8})
         assert result["type"] == "create_entry", result
         await settle(hass)
         assert expect(hass, SETTINGS, "ready").attributes["amber_backoff_minutes"] == 8
         assert expect(hass, SETTINGS, "ready").attributes["display"]["theme"] == "dark"
+        assert expect(hass, SETTINGS, "ready").attributes["display"]["night_dim"] == {
+            "enabled": True, "start": "23:15", "end": "06:15", "percent": 35,
+        }
         assert expect(hass, SETTINGS, "ready").attributes["display"]["entities"]["published_times"] == "sensor.fixture_published"
         admin = next(user for user in await hass.auth.async_get_users() if user.name == "Test admin")
         await hass.services.async_call(DOMAIN, "configure", {"confirmed": True, "amber_backoff_minutes": 7},

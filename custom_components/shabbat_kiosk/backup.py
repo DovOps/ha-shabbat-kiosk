@@ -9,7 +9,7 @@ from homeassistant.components import websocket_api
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
-from .configuration import effective_settings, lines, validate_alerts, validate_display
+from .configuration import NIGHT_DIM_FIELDS, effective_settings, lines, validate_alerts, validate_display
 from .const import DEFAULTS, DISPLAY_ENTITIES, LANGUAGES, MAX_TARGETS
 from .layouts import boolean, choice, entity_id, identifier, integer, layout, target, text
 
@@ -44,6 +44,7 @@ def normalize_settings(raw):
         "profiles": text(values["profiles"], 16000, required=True),
         "home_areas": text(values["home_areas"], 16000),
         "audio_mode": choice(values["audio_mode"], {"none", "tts", "alexa_media"}),
+        **{f"night_dim_{key}": values[f"night_dim_{key}"] for key in NIGHT_DIM_FIELDS},
     }
     for key in ("seconds", "hour12", "countdown_enabled", "flow_enabled", "ksym_enabled", "oref_enabled"):
         result[key] = boolean(values[key])

@@ -70,6 +70,9 @@ where necessary. All public fixtures use fictional layouts and entities.
 | SK-08 | Track launch requested, page visible, fullscreen/keep-alive, last seen and unavailable independently per target. Explicit administrator test launch. One failing device must leave other targets usable. |
 | SK-09 | Echo Show reference sequence: prepare target, open kiosk, pre-observance fullscreen activation if browser requires a gesture, and quiet retry only if missing. Optional voice/volume/DND preparation is configured separately from display launch. |
 | SK-09a | An opt-in Silk browser bridge reports activation to an external owner. Alternatively a URL-aware Echo script receives a unique launch ID, one quiet retry after ten seconds if unconfirmed and a separate T−15 fallback for scheduled launches. See [confirmation contracts](../specs/007-ksym-echo-confirmation/contracts/interfaces.md). |
+| SK-09b | Preserve an already activated Silk keep-alive across HA disconnections. Report actual activation on reconnect and native wake lock recovery. Respect media interruptions and never relaunch a browser for recovery during observance. |
+| SK-09c | An activated target may try once to restore interrupted fullscreen after two seconds of safe foreground visibility. Respect Exit, card opt-out and alert priority. Provide a manual restore control only when interaction is permitted. |
+| SK-09d | [Scheduled dimming](../specs/009-night-dimming/spec.md) is optional. Set the local hours and percentage in integration options, per profile or on the card. Keep local alerts at normal brightness and preserve fullscreen, the theme and device settings. |
 | SK-10 | Expose target health and a read-only Shabbat Flow adapter. Coordinate schedules when other integrations manage the same display. |
 
 Device compatibility and endurance over a complete observance must be

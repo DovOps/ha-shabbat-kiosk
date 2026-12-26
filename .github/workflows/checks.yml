@@ -27,6 +27,7 @@ jobs:
       - name: Browser fixtures and static website
         run: |
           node tests/preview.browser.mjs
+          node tests/night-dimming.browser.mjs
           node tests/content.browser.mjs
           node tests/floorplan.browser.mjs
           python3 scripts/build_site.py

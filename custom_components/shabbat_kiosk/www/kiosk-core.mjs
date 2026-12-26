@@ -7,6 +7,40 @@ export const DEFAULT_COUNTDOWN = Object.freeze({
   duration_seconds: 8,
 });
 
+export const DEFAULT_NIGHT_DIM = Object.freeze({
+  enabled:false, start:"22:00", end:"07:00", percent:45,
+});
+
+export function validNightDim(settings) {
+  const time = value => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  return typeof settings?.enabled === "boolean" && Object.keys(settings).length === 4 &&
+    time(settings.start) && time(settings.end) &&
+    settings.start !== settings.end && Number.isInteger(settings.percent) &&
+    settings.percent >= 1 && settings.percent <= 100;
+}
+
+let wallClock;
+let clockZone;
+// Compare local wall-clock readings, including both occurrences of a repeated DST hour.
+export function nightBrightness(settings, now, zone, phase, homeClear = true) {
+  if (!validNightDim(settings) || !settings.enabled || phase !== "normal" ||
+      !homeClear || !Number.isFinite(now)) return 100;
+  try {
+    if (!wallClock || clockZone !== zone) {
+      wallClock = new Intl.DateTimeFormat("en-GB", {
+        timeZone:zone || undefined, hourCycle:"h23", hour:"2-digit", minute:"2-digit",
+      });
+      clockZone = zone;
+    }
+    const time = wallClock.format(now);
+    const {start, end, percent} = settings;
+    const dim = start < end ? time >= start && time < end : time >= start || time < end;
+    return dim ? percent : 100;
+  } catch {
+    return 100;
+  }
+}
+
 const ALERT_PHASES = new Set(["normal", "warning", "shelter", "alert", "unavailable"]);
 const URGENT_PHASES = new Set(["warning", "shelter", "alert"]);
 const SIMULATION_PHASES = new Set(["warning", "shelter", "all_clear"]);

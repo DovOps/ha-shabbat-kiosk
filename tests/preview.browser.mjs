@@ -1,5 +1,6 @@
 /** Optional browser smoke test. Use playwright-core and a locally installed browser. */
 import assert from "node:assert/strict";
+import {verifyFullscreenRecovery} from "./fullscreen-recovery.mjs";
 import {createServer} from "node:http";
 import {readFile, mkdir} from "node:fs/promises";
 import {extname,resolve,sep} from "node:path";
@@ -274,6 +275,29 @@ try {
   assert(receipts.messages.at(-1).focused);
   await target.locator("#activateDisplay").click();
   assert(await page.evaluate(()=>window.receipts.at(-1).active));
+  // A previously activated page may recover a released screen lock even
+  // when controls are gated. Report both loss and recovery without a tap.
+  const recovery=await page.evaluate(async()=>{
+    const target=window.targetDisplay,hass=window.displayHass;
+    const observance=hass.states["binary_sensor.example_issur"];
+    observance.state="on";
+    target.hass=hass;
+    const since=window.displayCalls.length;
+    await target.wakeLock.release();
+    target.tick();
+    await Promise.resolve();
+    const lost=!window.receipts.at(-1).active && target.wakeLock.released;
+    target.lastWakeAttempt=Date.now()-30001;
+    target.tick();
+    await Promise.resolve();
+    const regained=window.receipts.at(-1).active && !target.wakeLock.released;
+    const disabled=target.el("activateDisplay").disabled;
+    observance.state="off";
+    target.hass=hass;
+    return {lost,regained,disabled,actions:window.displayCalls.slice(since).map(call=>call.service)};
+  });
+  assert.deepEqual(recovery,{lost:true,regained:true,disabled:true,actions:["heartbeat","heartbeat"]});
+  await verifyFullscreenRecovery(page,target);
   // On a Silk device without wake lock, verify the opt-in silent fallback
   // starts only with activation and releases its media on deactivation.
   await target.locator("#activateDisplay").click();
@@ -281,8 +305,54 @@ try {
   await page.evaluate(()=>Object.defineProperty(navigator,"wakeLock",{configurable:true,value:undefined}));
   await target.locator("#activateDisplay").click();
   await page.waitForFunction(()=>window.receipts.at(-1).active && window.targetDisplay.keepAlive?.readyState>=2);
+  assert(await page.evaluate(async()=>{
+    const f=window.displayRecovery,card=window.targetDisplay,audio=card.keepAlive;
+    f.now=Date.now();
+    Date.now=()=>f.now;
+    try {
+      await f.interrupt();
+      f.focusPage(true);
+      await f.tick(2000);
+      return card.fullscreen && audio===card.keepAlive && !audio.paused;
+    } finally { Date.now=f.clock; }
+  }));
+  const offline=await page.evaluate(async()=>{
+    const target=window.targetDisplay,hass=window.displayHass;
+    const audio=target.keepAlive,observance=hass.states["binary_sensor.example_issur"];
+    const calls=window.displayCalls.length,reports=window.receipts.length;
+    observance.state="on";
+    target.hass={...hass,connected:false};
+    target.tick();
+    const quiet=window.displayCalls.length===calls && window.receipts.length===reports;
+    const retained=target.keepAlive===audio && !audio.paused;
+    target.hass=hass;
+    await target.activateDisplay();
+    const resumed=target.keepAlive===audio && window.receipts.length===reports+1 &&
+      window.receipts.at(-1).active && target.el("activateDisplay").disabled;
+    target.hass={...hass,connected:false};
+    audio.pause();
+    target.hass=hass;
+    const interrupted=audio.paused && !window.receipts.at(-1).active;
+    observance.state="off";
+    target.hass=hass;
+    return {quiet,retained,resumed,interrupted};
+  });
+  assert.deepEqual(offline,{quiet:true,retained:true,resumed:true,interrupted:true});
   await target.locator("#activateDisplay").click();
   assert(await page.evaluate(()=>!window.receipts.at(-1).active && !window.targetDisplay.keepAlive));
+  await target.locator("#activateDisplay").click();
+  await page.waitForFunction(()=>window.receipts.at(-1).active && window.targetDisplay.keepAlive?.readyState>=2);
+  assert(await page.evaluate(()=>{
+    const target=window.targetDisplay,hass=window.displayHass;
+    const cfg=hass.states["sensor.shabbat_kiosk_settings"].attributes.display.targets.echo;
+    const audio=target.keepAlive;
+    cfg.silk_bridge=false;
+    target.hass={...hass,connected:false};
+    cfg.silk_bridge=true;
+    target.hass=hass;
+    return audio.paused && !target.keepAlive && !window.receipts.at(-1).active;
+  }));
+  await target.locator("#activateDisplay").click();
   await page.evaluate(lock=>Object.defineProperty(navigator,"wakeLock",{configurable:true,value:lock}),wakeLock);
   await target.locator("#activateDisplay").click();
   const native=await page.evaluate(()=>{

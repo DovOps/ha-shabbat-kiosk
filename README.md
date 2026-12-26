@@ -141,6 +141,43 @@ explicit YAML can override the profile settings. Reset removes the managed
 layout and reverts to the integration defaults. A manually selected theme
 is remembered locally per profile.
 
+### Scheduled dimming
+
+Enable dimming in the integration options, or choose **Scheduled dimming**
+in the display manager for a single profile. Profiles can inherit the
+integration schedule, use their own hours or switch dimming off. The
+initial setting is off. Choose two different local times and a whole
+brightness percentage from 1 to 100.
+
+For example, add this setting to a `custom:shabbat-kiosk-display` card
+to dim it every night from 22:00 until 07:00 in the display's time zone.
+
+```yaml
+night_dim:
+  enabled: true
+  start: "22:00"
+  end: "07:00"
+  percent: 45
+```
+
+The card applies a visual filter while it is open. The device still
+controls its own backlight, so adaptive brightness can dim it further.
+The filter clears at the end of the window, during local alerts and
+when a configured local alert source cannot be verified. The card keeps
+its theme and fullscreen session throughout the change.
+
+### עמעום מתוזמן
+
+אפשר להפעיל עמעום בהגדרות האינטגרציה או לבחור **עמעום מתוזמן** במנהל
+התצוגה לכל פרופיל בנפרד. ניתן להשתמש בשעות של האינטגרציה, להגדיר שעות
+אחרות או לכבות את העמעום. כברירת מחדל העמעום כבוי. יש לבחור שתי שעות
+שונות ואחוז בהירות שלם בין 1 ל־100.
+
+בדוגמה למעלה הכרטיס מוצג בבהירות של 45% בכל לילה מ־22:00 עד 07:00
+לפי שעון התצוגה. הבהירות האוטומטית במכשיר עדיין יכולה להחשיך את המסך.
+הכרטיס חוזר לבהירות רגילה בסוף פרק הזמן, בזמן התרעה מקומית או כשאין אפשרות
+לאמת את מצב ההתרעות המקומיות שהוגדרו. ערכת הנושא ומצב המסך המלא נשמרים.
+
 ### Language settings
 
 Select English, Hebrew, French, Spanish, Russian or Arabic in the
@@ -401,6 +438,35 @@ the target reports a visible page. Before observance, use the on-screen
 activation button if supported. Physical device firmware, login persistence,
 fullscreen and wake-lock endurance require separate acceptance testing.
 
+### Restoring fullscreen after an interruption
+
+Activate a managed display before observance. If an overlay or background
+tab interrupts an active fullscreen session, the card makes one local
+fullscreen request after two seconds back in the visible, focused window.
+It waits for the connection, a known observance state and clear configured
+alert sources. A browser may require a gesture. When controls are available,
+select **Restore fullscreen** with a tap or the keyboard. The existing
+activation button can still deactivate keep-awake. Recovery leaves playing
+audio alone and never launches the browser or repeats a rejected request.
+
+An ordinary focused exit, Escape, Back or deactivation stops automatic
+recovery. Set `fullscreen_recovery: false` in the display card YAML to
+disable the automatic request. A closed or suspended page cannot recover
+itself. Test foreground return on the intended device before relying on it.
+
+### חזרה למסך מלא אחרי הפרעה
+
+יש להפעיל את התצוגה לפני כניסת השבת. אם חלון אחר קטע את התצוגה במסך
+מלא, הכרטיס ינסה לחזור למסך מלא פעם אחת אחרי שתי שניות שבהן הדף גלוי
+ובמוקד. הניסיון מותנה בחיבור תקין, במצב ידוע של איסור מלאכה ובכך שכל
+מקורות ההתרעה שהוגדרו מדווחים על מצב תקין. אם הדפדפן דורש פעולה ידנית,
+אפשר לבחור **חזרה למסך מלא** בנגיעה או במקלדת כשהפקדים זמינים. הכרטיס
+לא יפעיל את הדפדפן מחדש ולא יפסיק שמע שמתנגן.
+
+יציאה יזומה, מקש Escape, חזרה לאחור או ביטול ההפעלה עוצרים את הניסיון
+האוטומטי. אפשר לבטל אותו בהגדרת `fullscreen_recovery: false` בכרטיס.
+דף שנסגר או הושהה לא יוכל לחזור בעצמו. מומלץ לבדוק את החזרה במסך המיועד.
+
 ### Echo launch confirmation
 
 Choose **one** owner for a physical screen. Both options default off.
@@ -417,8 +483,17 @@ instance. Its authenticated `alexa_floorplan/activation` endpoint receives
 `focused` and `active` flags. Only Silk sends that extra report. Activation
 requires fullscreen plus a held wake lock or playing silent keep-alive.
 On Silk without the wake lock API, tapping activation starts a local silent
-loop. Deactivating or removing the card releases it. Confirm actual screen
-retention and interaction with other media on the device before migration.
+loop. A lost HA connection leaves that loop running. The card reports its
+actual state on reconnect, without replaying interrupted media. Deactivating,
+removing the card or disabling the bridge releases it. On browsers with
+a screen wake lock, the card reports loss and recovery of the lock.
+
+For an overnight failure, compare the last visible, focused and active
+reports with the launcher's history and any device sleep or Do Not Disturb
+schedule. A missing report alone cannot distinguish a network interruption
+from the browser closing. The card does not change those schedules or wake a
+device after the browser has been suspended. Confirm screen retention and
+interaction with other media on the device before migration.
 
 **Standalone owner** — Choose **Amazon Echo Show**, select the launch script
 and check **Confirm Echo launches with a unique URL** (`echo_confirmation`).
@@ -586,7 +661,9 @@ CHROME_PATH with that binary:
 
     npm install --no-save --no-package-lock playwright-core
     CHROME_PATH=/path/to/chromium node tests/preview.browser.mjs
+    CHROME_PATH=/path/to/chromium node tests/night-dimming.browser.mjs
     CHROME_PATH=/path/to/chromium node tests/content.browser.mjs
+    CHROME_PATH=/path/to/chromium node tests/floorplan.browser.mjs
     python3 scripts/build_site.py
     CHROME_PATH=/path/to/chromium node tests/onboarding.browser.mjs
 

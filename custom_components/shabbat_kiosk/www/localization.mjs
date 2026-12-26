@@ -26,7 +26,7 @@ const EXTRA={
       clearTitle:"Fin d’alerte Oref · domicile",unknownTitle:"État Oref indisponible · domicile",warningDetail:"Préalerte dans votre zone",
       awaiting:"En attente d’une fin d’alerte vérifiée",offline:"Source indisponible",unknownDetail:"Les informations d’alerte ne peuvent pas être vérifiées",
       clearDetail:"Fin d’alerte simulée",simulation:"SIMULATION · NON RÉELLE",dateLabel:"Date hébraïque",parasha:"Paracha",holiday:"Fête ou observance",
-      nextChange:"Prochain changement prévu",activate:"Activer le plein écran et le maintien de l’écran",deactivate:"Désactiver le plein écran et le maintien",
+      nextChange:"Prochain changement prévu",restoreDisplay:"Rétablir le plein écran",activate:"Activer le plein écran et le maintien de l’écran",deactivate:"Désactiver le plein écran et le maintien",
       entity:"État",notice:"Annonce",schedule:"Horaires",plan:"État du plan",image:"Image",
     },
     content:{
@@ -101,7 +101,7 @@ const EXTRA={
       warningTitle:"Prealerta Oref · casa",shelterTitle:"Alerta de refugio · casa",alertTitle:"Alerta Oref · casa",clearTitle:"Fin de alerta Oref · casa",unknownTitle:"Estado Oref no disponible · casa",
       warningDetail:"Prealerta en tu zona",awaiting:"Esperando fin de alerta verificado",offline:"Fuente no disponible",unknownDetail:"No se puede verificar la información de alerta",
       clearDetail:"Fin de alerta simulado",simulation:"SIMULACIÓN · NO REAL",dateLabel:"Fecha hebrea",parasha:"Parashá",holiday:"Festividad",nextChange:"Próximo cambio previsto",
-      activate:"Activar pantalla completa y mantener encendida",deactivate:"Desactivar pantalla completa y mantenimiento",entity:"Estado",notice:"Aviso",schedule:"Horario",plan:"Estado del plan",image:"Imagen",
+      restoreDisplay:"Restaurar pantalla completa",activate:"Activar pantalla completa y mantener encendida",deactivate:"Desactivar pantalla completa y mantenimiento",entity:"Estado",notice:"Aviso",schedule:"Horario",plan:"Estado del plan",image:"Imagen",
     },
     content:{
       visualRules:"reglas visuales cargadas",
@@ -165,7 +165,7 @@ const EXTRA={
       warningTitle:"Предупреждение Ореф · дом",shelterTitle:"Тревога, укрытие · дом",alertTitle:"Тревога Ореф · дом",clearTitle:"Отбой Ореф · дом",unknownTitle:"Статус Ореф недоступен · дом",
       warningDetail:"Предупреждение в вашем районе",awaiting:"Ожидание подтверждённого отбоя",offline:"Источник недоступен",unknownDetail:"Невозможно проверить информацию о тревоге",
       clearDetail:"Имитация отбоя",simulation:"СИМУЛЯЦИЯ · НЕ РЕАЛЬНАЯ ТРЕВОГА",dateLabel:"Еврейская дата",parasha:"Недельная глава",holiday:"Праздник",
-      nextChange:"Следующее плановое изменение",activate:"Полноэкранный режим и удержание экрана",deactivate:"Отключить полноэкранный режим и удержание",
+      nextChange:"Следующее плановое изменение",restoreDisplay:"Вернуть полноэкранный режим",activate:"Полноэкранный режим и удержание экрана",deactivate:"Отключить полноэкранный режим и удержание",
       entity:"Состояние",notice:"Объявление",schedule:"Расписание",plan:"Статус плана",image:"Изображение",
     },
     content:{
@@ -232,7 +232,7 @@ const EXTRA={
       warningTitle:"إنذار مبكر من الجبهة الداخلية · المنزل",shelterTitle:"تنبيه الاحتماء · المنزل",alertTitle:"تنبيه الجبهة الداخلية · المنزل",clearTitle:"انتهاء التنبيه · المنزل",
       unknownTitle:"حالة التنبيه غير متاحة · المنزل",warningDetail:"إنذار مبكر في منطقتك",awaiting:"بانتظار تأكيد انتهاء التنبيه",offline:"المصدر غير متاح",
       unknownDetail:"لا يمكن التحقق من معلومات التنبيه",clearDetail:"محاكاة انتهاء التنبيه",simulation:"محاكاة · ليست حقيقية",dateLabel:"التاريخ العبري",parasha:"قراءة الأسبوع",holiday:"المناسبة",
-      nextChange:"التغيير المخطط التالي",activate:"تفعيل ملء الشاشة وإبقائها مضاءة",deactivate:"إيقاف ملء الشاشة والإبقاء على الإضاءة",
+      nextChange:"التغيير المخطط التالي",restoreDisplay:"استعادة ملء الشاشة",activate:"تفعيل ملء الشاشة وإبقائها مضاءة",deactivate:"إيقاف ملء الشاشة والإبقاء على الإضاءة",
       entity:"الحالة",notice:"إشعار",schedule:"الجدول",plan:"حالة الخطة",image:"صورة",
     },
     content:{

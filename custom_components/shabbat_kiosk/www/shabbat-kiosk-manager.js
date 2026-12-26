@@ -1,7 +1,27 @@
-import {DEFAULT_WIDGETS, entityOf} from "./kiosk-core.mjs";
+import {DEFAULT_WIDGETS, DEFAULT_NIGHT_DIM, validNightDim, entityOf} from "./kiosk-core.mjs";
 import {localDate} from "./content-widgets.mjs";
 import {LANGUAGES, selectedLanguage, rtl, localizedWords} from "./localization.mjs";
 
+const DIM_TEXT = {
+  en:["Scheduled dimming","Use schedule","Off","Dim from","Return to normal at","Brightness (%)",
+    "Uses the display clock. Local alert banners stay at normal brightness.",
+    "Set two different times and a whole brightness percentage from 1 to 100."],
+  he:["עמעום מתוזמן","לפי שעות","כבוי","עמעום משעה","חזרה לבהירות רגילה בשעה","בהירות (%)",
+    "לפי שעון התצוגה. התראות מקומיות יוצגו בבהירות רגילה.",
+    "יש לבחור שתי שעות שונות ואחוז בהירות שלם בין 1 ל־100."],
+  fr:["Atténuation programmée","Selon un horaire","Désactivée","Réduire dès","Rétablir à","Luminosité (%)",
+    "Selon l’heure de l’écran. Les alertes locales gardent la luminosité normale.",
+    "Choisissez deux heures différentes et un pourcentage entier de 1 à 100."],
+  es:["Atenuación programada","Usar horario","Desactivada","Atenuar desde","Restablecer a las","Brillo (%)",
+    "Se usa el reloj de la pantalla. Las alertas locales mantienen el brillo normal.",
+    "Elige dos horas distintas y un porcentaje entero entre 1 y 100."],
+  ru:["Затемнение по расписанию","По расписанию","Выключено","Начало затемнения","Вернуть яркость в","Яркость (%)",
+    "По часам экрана. Местные оповещения сохраняют обычную яркость.",
+    "Укажите разное время начала и конца и целое число от 1 до 100."],
+  ar:["تعتيم مجدول","حسب الجدول","إيقاف","بدء التعتيم","استعادة السطوع في","السطوع (%)",
+    "حسب توقيت الشاشة. تظهر التنبيهات المحلية بالسطوع المعتاد.",
+    "اختر وقتين مختلفين ونسبة سطوع صحيحة من 1 إلى 100."],
+};
 const LANG = {
   en:{
     floorplanSource:"Existing HA Floorplan",
@@ -185,6 +205,7 @@ export class ShabbatKioskManager extends HTMLElement {
         <ha-card><h2 id="title"></h2><p class="muted" id="message"></p>
           <fieldset id="editor">
             <section class="section"><h3 id="layoutTitle"></h3><div id="profile"></div><div class="columns" id="appearance"></div>
+              <div class="columns" id="dimming"></div><p class="muted" id="dimHelp" aria-live="polite"></p>
               <div id="widgets"></div><div class="actions" id="layoutActions"></div><h3 id="previewTitle"></h3><div id="preview"></div>
             </section>
             <section class="section"><h3 id="targetTitle"></h3><div id="targetSummary" aria-live="polite"></div><div id="targetSelector"></div><div id="targetFields" class="columns"></div>
@@ -251,6 +272,45 @@ export class ShabbatKioskManager extends HTMLElement {
     this.el("profile").replaceChildren(field(w.profile,select(this.profiles.map(id=>[id,id]),this.profileId,id=>{this.loadProfile(id);this.renderLayout();})));
     this.el("targetSelector").replaceChildren(field(w.targets,select([["",w.newTarget],...Object.entries(this.targets).map(([id,target])=>[id,target.label+" · "+id])],this.targetId,id=>{this.loadTarget(id);this.renderTarget();this.renderHealth();})));
   }
+  renderDimming(){
+    const [label, scheduled, off, start, end, percent] = DIM_TEXT[this.language] || DIM_TEXT.en;
+    const mode = this.draft.night_dim ? (this.draft.night_dim.enabled ? "schedule" : "off") : "inherit";
+    const defaults = this.settings.night_dim || DEFAULT_NIGHT_DIM;
+    const policy = {...defaults,...this.draft.night_dim};
+    const picker = select([["inherit",this.words.inherit],["schedule",scheduled],["off",off]],mode,value=>{
+      if(value==="inherit") delete this.draft.night_dim;
+      else this.draft.night_dim={...(validNightDim(policy)?policy:defaults), enabled:value==="schedule"};
+      this.renderDimming();
+      this.renderPreview();
+      this.el("dimMode").focus();
+    });
+    picker.id="dimMode";
+    picker.setAttribute("aria-describedby","dimHelp");
+    const controls = [field(label,picker)];
+    if(mode==="schedule"){
+      for(const [key,title] of [["start",start],["end",end],["percent",percent]]){
+        const numeric=key==="percent";
+        const control=input(numeric?"number":"time",policy[key],value=>{
+          policy[key]=value;
+          this.draft.night_dim={...policy};
+          this.dimHelp();
+          this.renderPreview();
+        },{dir:"ltr",required:"",...(numeric?{min:1,max:100,step:1}:{step:60})});
+        control.setAttribute("aria-describedby","dimHelp");
+        controls.push(field(title,control));
+      }
+    }
+    this.el("dimming").replaceChildren(...controls);
+    this.dimHelp();
+  }
+  dimHelp(){
+    const words = DIM_TEXT[this.language] || DIM_TEXT.en;
+    const policy = this.draft.night_dim || this.settings.night_dim || DEFAULT_NIGHT_DIM;
+    const valid = validNightDim(policy);
+    const summary = policy.enabled ? policy.start+" – "+policy.end+" · "+policy.percent+"%" : words[2];
+    this.el("dimHelp").textContent = valid ? "\u2066"+summary+"\u2069 · "+words[6] : words[7];
+    return valid;
+  }
   renderLayout(){
     if(!this.draft)return;
     const w=this.words,draft=this.draft,update=(key,value)=>{draft[key]=value;this.renderPreview();};
@@ -260,6 +320,7 @@ export class ShabbatKioskManager extends HTMLElement {
       field(w.scale,input("number",draft.font_scale,value=>update("font_scale",value),{min:75,max:150})),
       field(w.weather,input("checkbox",draft.show_weather,value=>update("show_weather",value))),
     );
+    this.renderDimming();
     this.renderWidgets();
     const add=button(w.add,()=>{
       if(draft.widgets.length>=24)return;
@@ -422,7 +483,7 @@ export class ShabbatKioskManager extends HTMLElement {
       });
       this.el("preview").append(this.preview);
     }
-    const appearance={...this.draft};
+    const appearance={night_dim:this.settings.night_dim || DEFAULT_NIGHT_DIM,...this.draft};
     if(appearance.theme==="inherit")appearance.theme=this.settings.theme;
     if(appearance.language==="inherit")appearance.language=this.settings.language;
     this.preview.setConfig({...this.settings,...appearance,settings_entity:false,profile:this.profileId,preview:true,target:null});
@@ -521,6 +582,11 @@ target: ${JSON.stringify(this.targetId)}`,{dir:"ltr"}),
     finally{this.busy=false;this.refresh();}
   }
   async saveLayout(reset){
+    if(!reset&&!this.dimHelp()){
+      const dim=this.el("dimming");
+      (dim.querySelector("input:invalid") || dim.querySelector("input"))?.focus();
+      return;
+    }
     const data={profile:this.profileId};
     if(!reset)data.layout=clone(this.draft);
     if(await this.request("save_layout",data,reset?this.words.confirmReset:this.words.confirmLayout)&&reset){

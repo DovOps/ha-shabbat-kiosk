@@ -6,7 +6,7 @@ from math import isfinite
 import re
 from urllib.parse import parse_qsl, urlsplit
 
-from .configuration import PROFILE_PATTERN
+from .configuration import PROFILE_PATTERN, valid_night_dim
 from .const import LANGUAGES
 from .echo import QUICK_RETRY
 
@@ -215,13 +215,18 @@ def layout(raw):
         elif kind == "blueprint":
             widget.update(blueprint(raw_widget))
         widgets.append(widget)
-    return {
+    result = {
         "theme": choice(raw.get("theme", "inherit"), {"inherit", "light", "dark"}),
         "language": choice(raw.get("language", "inherit"), {"inherit", *LANGUAGES}),
         "font_scale": integer(raw.get("font_scale", 100), 75, 150),
         "show_weather": boolean(raw.get("show_weather", True)),
         "widgets": widgets,
     }
+    if "night_dim" in raw:
+        if not valid_night_dim(raw["night_dim"]):
+            raise ValueError("Night dimming requires distinct HH:MM times and 1–100% brightness")
+        result["night_dim"] = dict(raw["night_dim"])
+    return result
 
 
 def display_url(value):
